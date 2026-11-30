@@ -32,7 +32,7 @@ export default function RoomFiltersSidebar({
   return (
     <aside
       aria-label="Filtres du catalogue des salles"
-      className="flex flex-col gap-5 rounded-card border border-line bg-white p-5 shadow-xs"
+      className="flex flex-col gap-5 rounded-card border border-line bg-white p-5 shadow-xs lg:w-70 lg:shrink-0"
     >
       <div className="flex items-center justify-between border-b border-line pb-3">
         <div>

@@ -293,6 +293,12 @@ case $ACTION in
     compose run --rm --no-deps -T app \
       php bin/console doctrine:migrations:migrate --no-interaction --all-or-nothing
 
+    # Coordonnées des salles pour la carte : sans effet si toutes sont déjà placées ; un échec
+    # du service d’adresses (BAN) ne bloque pas la mise en ligne.
+    log "géocodage des salles sans coordonnées"
+    compose run --rm --no-deps -T app php bin/console app:rooms:geocode --no-interaction \
+      || log "géocodage des salles impossible, la carte attendra le prochain déploiement"
+
     log "démarrage de la nouvelle version"
     if ! start_stack; then
       log "la nouvelle version n’est pas saine"

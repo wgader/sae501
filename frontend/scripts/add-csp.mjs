@@ -17,7 +17,8 @@ const policyFor = (hashes) =>
     "default-src 'self'",
     `script-src 'self' ${hashes.join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Fonds de la carte des salles : photos aériennes de l'IGN (Géoplateforme) et plan OpenStreetMap.
+    "img-src 'self' data: blob: https://data.geopf.fr https://*.tile.openstreetmap.org",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

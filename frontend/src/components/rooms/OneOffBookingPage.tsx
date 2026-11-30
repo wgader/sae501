@@ -246,14 +246,14 @@ export default function OneOffBookingPage() {
 
             {/* Disposition Filtres latéraux + Contenu principal (Grille ou Carte) */}
             {viewMode === 'grid' ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr] lg:items-start">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
                 <RoomFiltersSidebar
                   filters={filters}
                   onChange={setFilters}
                   totalCount={visibleRooms.length}
                 />
 
-                <section aria-labelledby="one-off-rooms-title" className="min-w-0 space-y-5">
+                <section aria-labelledby="one-off-rooms-title" className="min-w-0 flex-1 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="one-off-rooms-title" role="status" className="text-lg font-black text-ink">
                       {isLoadingList ? 'Recherche des salles…' : countLabel}

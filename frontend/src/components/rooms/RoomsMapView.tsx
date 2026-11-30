@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MarkerClusterGroup } from 'leaflet.markercluster';
+// Version 1.5, faite pour Leaflet 1.9 : elle ajoute L.markerClusterGroup.
+import 'leaflet.markercluster';
 import { getMediaUrl, type PublicRoom } from '@/lib/api';
 
 interface RoomsMapViewProps {
@@ -167,7 +168,7 @@ export default function RoomsMapView({
       maxZoom: 19,
     }).addTo(map);
 
-    const clusterGroup = new MarkerClusterGroup({
+    const clusterGroup = L.markerClusterGroup({
       showCoverageOnHover: false,
       maxClusterRadius: 24,
     });

@@ -67,8 +67,8 @@ class SalleRepository extends ServiceEntityRepository
                 ->setParameter('typologie', $filters['typologie']);
         }
 
-        // Bbox: [minLng, minLat, maxLng, maxLat]
-        if (!empty($filters['bbox']) && 4 === count($filters['bbox'])) {
+        // Bbox : [minLng, minLat, maxLng, maxLat], déjà validée (4 nombres) par le contrôleur.
+        if (!empty($filters['bbox'])) {
             [$minLng, $minLat, $maxLng, $maxLat] = $filters['bbox'];
             $qb->andWhere('s.longitude BETWEEN :minLng AND :maxLng')
                 ->andWhere('s.latitude BETWEEN :minLat AND :maxLat')

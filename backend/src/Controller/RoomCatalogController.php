@@ -62,7 +62,7 @@ final class RoomCatalogController extends AbstractController
             'capacity_min' => is_numeric($capacityMin) ? (int) $capacityMin : null,
             'pmr' => filter_var($pmrParam, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
             'typologie' => is_string($typologie) && '' !== $typologie ? $typologie : null,
-            'amenities' => is_array($amenities) ? array_values(array_filter($amenities, 'is_string')) : [],
+            'amenities' => array_values(array_filter($amenities, 'is_string')),
             'bbox' => $bbox,
         ];
 
