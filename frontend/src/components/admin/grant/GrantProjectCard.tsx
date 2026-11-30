@@ -13,7 +13,9 @@ export default function GrantProjectCard({ grant }: { grant: AdminGrantDetail })
         <RequestInfoField label="Intitulé">{grant.intituleProjet}</RequestInfoField>
         <RequestInfoField label="Type d’aide">{grant.typeSubvention} · exercice {grant.anneeExercice}</RequestInfoField>
         <RequestInfoField label="Période">
-          {formatGrantDate(grant.dateDebutProjet) ?? 'Non renseignée'} → {formatGrantDate(grant.dateFinProjet) ?? 'Non renseignée'}
+          {grant.dateDebutProjet || grant.dateFinProjet
+            ? `${formatGrantDate(grant.dateDebutProjet) ?? 'Non renseignée'} → ${formatGrantDate(grant.dateFinProjet) ?? 'Non renseignée'}`
+            : 'Non renseignée'}
         </RequestInfoField>
         <RequestInfoField label="Montant demandé">{formatGrantAmount(grant.montantDemande)}</RequestInfoField>
         <div className="sm:col-span-2">
