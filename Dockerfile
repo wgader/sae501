@@ -16,7 +16,7 @@ COPY frontend/ .
 RUN npm run build
 
 # ── Base PHP commune au développement et à la production ─────────────────────
-FROM dunglas/frankenphp:1.13.5-php8.5-alpine AS php-base
+FROM dunglas/frankenphp:1.14.0-php8.5-alpine AS php-base
 RUN install-php-extensions intl zip opcache pdo_mysql
 COPY docker/php.ini $PHP_INI_DIR/conf.d/app.ini
 COPY docker/Caddyfile /etc/frankenphp/Caddyfile
