@@ -225,21 +225,75 @@ final class SubventionDraftControllerTest extends ControllerRouteTestCase
         $this->assertResponseStatusCodeSame(409);
     }
 
-    public function testSubmitRequiresBankDetailsAndCompleteProject(): void
+    public function testGrantFilledWithTheFormFieldsOnlyReachesTheTownHall(): void
     {
-        $this->authenticateAsMember($this->createAssociation('Association incomplète'));
-        $this->requestJson('POST', '/api/grants', array_merge($this->projectPayload([]), ['bic' => '', 'iban' => '']));
+        $this->authenticateAsMember($this->createAssociation('Association formulaire'));
+
+        // Exactement ce qu'envoie le formulaire : il ne demande ni objectifs, ni public, ni dates.
+        $this->requestJson('POST', '/api/grants', $this->formPayload());
+        $this->assertResponseStatusCodeSame(201);
         $draftId = $this->responseData()['id'];
+        $this->requestJson('PUT', '/api/grants/'.$draftId.'/draft', $this->formPayload());
+        $this->assertResponseIsSuccessful();
         $this->uploadPdf($draftId);
 
         $this->requestJson('POST', '/api/grants/'.$draftId.'/submit');
-        $this->assertResponseStatusCodeSame(422);
-        $this->assertJsonContains(['message' => 'Renseignez le BIC et l’IBAN avant de transmettre le dossier.']);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['statut' => 'En attente', 'montantDemande' => '250.50']);
 
-        $this->requestJson('PUT', '/api/grants/'.$draftId.'/draft', array_merge($this->projectPayload([]), ['publicCible' => '']));
-        $this->requestJson('POST', '/api/grants/'.$draftId.'/submit');
-        $this->assertResponseStatusCodeSame(422);
-        $this->assertJsonContains(['message' => 'Le public cible est obligatoire.']);
+        $this->authenticateAsAdmin();
+        $this->client->request('GET', '/api/admin/grants/'.$draftId);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['intituleProjet' => 'Festival associatif', 'dateDebutProjet' => null]);
+
+        $this->requestJson('PATCH', '/api/admin/grants/'.$draftId.'/decision', ['status' => 'Validée', 'montantAccorde' => '200.00']);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['statut' => 'Validée']);
+    }
+
+    public function testSubmitStillRequiresBankDetailsAmountAndCoherentDates(): void
+    {
+        $this->authenticateAsMember($this->createAssociation('Association incomplète'));
+        $this->requestJson('POST', '/api/grants', $this->formPayload());
+        $draftId = $this->responseData()['id'];
+        $this->uploadPdf($draftId);
+
+        $cases = [
+            [['bic' => '', 'iban' => ''], 'Renseignez le BIC et l’IBAN avant de transmettre le dossier.'],
+            [['montantDemande' => ''], 'Le montant demandé doit être un montant positif.'],
+            [
+                ['dateDebutProjet' => '2027-03-31', 'dateFinProjet' => '2027-03-01'],
+                'La date de fin doit être postérieure à la date de début.',
+            ],
+        ];
+        foreach ($cases as [$changes, $message]) {
+            $this->requestJson('PUT', '/api/grants/'.$draftId.'/draft', [...$this->formPayload(), ...$changes]);
+            $this->assertResponseIsSuccessful();
+            $this->requestJson('POST', '/api/grants/'.$draftId.'/submit');
+            $this->assertResponseStatusCodeSame(422);
+            $this->assertJsonContains(['message' => $message]);
+        }
+    }
+
+    /**
+     * Contenu envoyé par le formulaire de l'espace association (grantPayloadFromForm).
+     *
+     * @return array<string, mixed>
+     */
+    private function formPayload(): array
+    {
+        return [
+            'typeSubvention' => 'Projet',
+            'intituleProjet' => 'Festival associatif',
+            'description' => '',
+            'publicCible' => '',
+            'dateDebutProjet' => '',
+            'dateFinProjet' => '',
+            'montantDemande' => '250,50',
+            'bic' => 'CMCIFRPP',
+            'iban' => 'FR1420041010050500013M02606',
+            'lignesBudget' => [$this->line('recette', 'subvention_mairie', 'Subvention demandée à la mairie', '250,50')],
+        ];
     }
 
     private function uploadPdf(int $draftId): void

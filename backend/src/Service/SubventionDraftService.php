@@ -124,7 +124,7 @@ final class SubventionDraftService
      */
     public function submit(DemandeSubvention $draft, int $documentCount): void
     {
-        $this->assertProjectComplete($draft);
+        $this->assertSubmittable($draft);
         if (null === $draft->getBic() || null === $draft->getIban()) {
             throw new \InvalidArgumentException('Renseignez le BIC et l’IBAN avant de transmettre le dossier.');
         }
@@ -241,12 +241,29 @@ final class SubventionDraftService
         ];
     }
 
-    /** Champs du projet indispensables avant de valider le budget ou de transmettre le dossier. */
-    private function assertProjectComplete(DemandeSubvention $draft): void
+    /**
+     * Le formulaire ne demande que le nom, le montant et le RIB : objectifs, public et période
+     * figurent dans les pièces jointes, ils ne bloquent donc pas l'envoi du dossier.
+     */
+    private function assertSubmittable(DemandeSubvention $draft): void
     {
         if ('' === trim((string) $draft->getIntituleProjet())) {
             throw new \InvalidArgumentException('L’intitulé du projet est obligatoire.');
         }
+        $startDate = $draft->getDateDebutProjet();
+        $endDate = $draft->getDateFinProjet();
+        if (null !== $startDate && null !== $endDate && $endDate < $startDate) {
+            throw new \InvalidArgumentException('La date de fin doit être postérieure à la date de début.');
+        }
+        if (self::toCents($draft->getMontantDemande() ?? '0') <= 0) {
+            throw new \InvalidArgumentException('Le montant demandé doit être un montant positif.');
+        }
+    }
+
+    /** Champs du projet indispensables avant de valider le budget prévisionnel. */
+    private function assertProjectComplete(DemandeSubvention $draft): void
+    {
+        $this->assertSubmittable($draft);
         if ('' === trim((string) $draft->getDescription())) {
             throw new \InvalidArgumentException('Les objectifs du projet sont obligatoires.');
         }
@@ -255,14 +272,6 @@ final class SubventionDraftService
         }
         if (null === $draft->getDateDebutProjet() || null === $draft->getDateFinProjet()) {
             throw new \InvalidArgumentException('Les dates de début et de fin sont obligatoires.');
-        }
-        if ($draft->getDateFinProjet() < $draft->getDateDebutProjet()) {
-            throw new \InvalidArgumentException('La date de fin doit être postérieure à la date de début.');
-        }
-
-        $requestedAmount = self::toCents($draft->getMontantDemande() ?? '');
-        if ($requestedAmount <= 0) {
-            throw new \InvalidArgumentException('Le montant demandé doit être un montant positif.');
         }
     }
 
