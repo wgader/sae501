@@ -202,7 +202,7 @@ final class RoomReservationService
     public function oneOffRules(\DateTimeImmutable $now = new \DateTimeImmutable()): array
     {
         $blockedPeriods = [];
-        foreach ($this->upcomingCampaigns() as $campaign) {
+        foreach ($this->campaignsBlockingOneOff($now) as $campaign) {
             $blockedPeriods[] = [
                 'start' => $campaign->getEffectivePeriodStart()?->format('Y-m-d'),
                 'end' => $campaign->getEffectivePeriodEnd()?->format('Y-m-d'),
@@ -228,14 +228,23 @@ final class RoomReservationService
     }
 
     /**
+     * Campagnes de salles ouverte ou à venir : leurs jours sont attribués par la campagne, les
+     * autres restent réservables ponctuellement.
+     *
      * @return list<Campaign>
      */
-    private function upcomingCampaigns(): array
+    private function campaignsBlockingOneOff(\DateTimeImmutable $now): array
     {
-        return array_values(array_filter(
+        $campaigns = array_values(array_filter(
             $this->campaignRepository->findBy(['status' => Campaign::STATUS_PROGRAMMED]),
             static fn (Campaign $campaign): bool => \in_array('salle', $campaign->getResourceTypes(), true),
         ));
+        $active = $this->campaignRepository->findCurrent($now, 'salle');
+        if (null !== $active) {
+            array_unshift($campaigns, $active);
+        }
+
+        return $campaigns;
     }
 
     private function resolveCampaign(\DateTimeImmutable $slotStart, \DateTimeImmutable $slotEnd, bool $forCampaign): ?Campaign
@@ -255,18 +264,15 @@ final class RoomReservationService
             return $active;
         }
 
-        if (null !== $active) {
-            throw new RoomBookingClosedException(\sprintf('La campagne « %s » est ouverte : déposez vos demandes depuis la page Campagne.', $active->getSeasonLabel()), RoomBookingClosedException::ONE_OFF_CLOSED);
-        }
-
-        // Réservation ponctuelle : jusqu’à la fin de l’année, jamais sur les jours d’une campagne à venir.
+        // Réservation ponctuelle : jusqu’à la fin de l’année, jamais sur les jours d’une campagne
+        // ouverte ou à venir. Pendant une campagne, les autres jours restent réservables.
         $lastDay = $this->oneOffLastDay($now);
         if ($slotStart->format('Y-m-d') > $lastDay || $slotEnd->format('Y-m-d') > $lastDay) {
             throw new \InvalidArgumentException(\sprintf('Les réservations ponctuelles sont ouvertes jusqu’au %s.', (new \DateTimeImmutable($lastDay))->format('d/m/Y')));
         }
-        foreach ($this->upcomingCampaigns() as $upcoming) {
-            if ($upcoming->coversDay($slotStart) || $upcoming->coversDay($slotEnd)) {
-                throw new RoomBookingClosedException(\sprintf('Ce jour sera attribué lors de la campagne « %s » : il ne peut pas être réservé ponctuellement.', $upcoming->getSeasonLabel()), RoomBookingClosedException::SLOT_IN_CAMPAIGN);
+        foreach ($this->campaignsBlockingOneOff($now) as $campaign) {
+            if ($campaign->coversDay($slotStart) || $campaign->coversDay($slotEnd)) {
+                throw new RoomBookingClosedException(\sprintf('Ce jour est attribué par la campagne « %s » : il ne peut pas être réservé ponctuellement.', $campaign->getSeasonLabel()), RoomBookingClosedException::SLOT_IN_CAMPAIGN);
             }
         }
 
