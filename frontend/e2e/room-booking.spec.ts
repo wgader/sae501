@@ -116,12 +116,25 @@ test.describe('Choix d’une salle', () => {
         await expect(page.getByText('Salle déjà réservée')).toHaveCount(0);
         await expect(page.getByText('Petite salle libre')).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Filtres' }).click();
-        await page.getByLabel('Accessible aux personnes à mobilité réduite').check();
-        await page.getByRole('button', { name: 'Voir 1 salle' }).click();
+        // Les filtres sont dans la barre latérale et s’appliquent tout de suite.
+        await page.getByLabel('Accès PMR uniquement').check();
 
         await expect(page.getByText('1 salle libre')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Filtres (1)' })).toBeVisible();
+    });
+
+    test('Pendant une campagne ouverte, seuls ses jours sont fermés au ponctuel', async ({ page }) => {
+        await mockApi(page, true);
+        // La période de la campagne commence le 20 du mois prochain.
+        await page.route('**/api/rooms/booking-rules', (route) => route.fulfill({
+            json: { ...RULES, blockedPeriods: [{ start: `${monthKey}-20`, end: '2098-12-31', label: 'Saison 2028' }] },
+        }));
+        await page.goto('/salles');
+
+        await expect(page.getByText('Une campagne est ouverte')).toBeVisible();
+        await page.getByRole('button', { name: /Dates/ }).click();
+        await page.getByRole('button', { name: 'Mois suivant' }).click();
+        await expect(dayButton(page, 22).first()).toBeDisabled();
+        await expect(dayButton(page, 10).first()).toBeEnabled();
     });
 
     test('Le calendrier barre les jours complets et limite la durée', async ({ page }) => {
