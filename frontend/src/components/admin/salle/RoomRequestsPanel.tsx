@@ -80,7 +80,8 @@ export default function RoomRequestsPanel() {
         </div>
       )}
 
-      <CampaignRequestFilters values={filters} counts={countRequestsByStatus(requests)} salles={salles} onChange={setFilters} />
+      {/* Ponctuel : premier arrivé, premier servi, aucun conflit à départager. */}
+      <CampaignRequestFilters values={filters} counts={countRequestsByStatus(requests)} salles={salles} onChange={setFilters} withConflicts={false} />
 
       {(error ?? actionError) && (
         <p role="alert" className="rounded-soft bg-danger/10 px-4 py-3 text-body-sm font-semibold text-danger">

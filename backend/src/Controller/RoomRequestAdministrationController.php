@@ -35,12 +35,12 @@ final class RoomRequestAdministrationController extends AbstractController
     #[Route('', name: 'admin_room_requests', methods: ['GET'])]
     public function list(): JsonResponse
     {
-        $requests = $this->repository->findOneOffRequests();
-
+        // Premier arrivé, premier servi : un créneau déjà demandé ne peut pas l’être une seconde
+        // fois, il n’y a donc pas de conflit à arbitrer (contrairement aux campagnes).
         return $this->json([
             'requests' => array_map(
-                static fn (ReservationSalle $reservation): array => CampaignRequestService::serialize($reservation, $requests),
-                $requests,
+                static fn (ReservationSalle $reservation): array => CampaignRequestService::serialize($reservation),
+                $this->repository->findOneOffRequests(),
             ),
         ]);
     }

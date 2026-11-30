@@ -1,12 +1,14 @@
 import type { HTMLAttributes } from 'react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import type { AssociationRequestSummary } from '@/lib/api';
 import RequestStatusBadge from './RequestStatusBadge';
 import RequestTypeBadge from './RequestTypeBadge';
 
-export interface RequestCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> {
+export interface RequestCardProps extends HTMLAttributes<HTMLElement> {
   request: AssociationRequestSummary;
-  onSelect: (id: string, type: string) => void;
+  /** Page de détail : toute la carte y mène. */
+  href: string;
 }
 
 export function formatDate(dateString: string | undefined): string {
@@ -25,7 +27,7 @@ export function formatDate(dateString: string | undefined): string {
 
 export default function RequestCard({
   request,
-  onSelect,
+  href,
   className,
   ...props
 }: RequestCardProps) {
@@ -34,7 +36,7 @@ export default function RequestCard({
   return (
     <article
       className={cn(
-        'group relative flex flex-col justify-between gap-4 rounded-soft border border-line bg-white p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-card md:flex-row md:items-center',
+        'group relative flex cursor-pointer flex-col justify-between gap-4 rounded-soft border border-line bg-white p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-card focus-within:border-primary md:flex-row md:items-center',
         className,
       )}
       {...props}
@@ -48,7 +50,10 @@ export default function RequestCard({
         {/* Info */}
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-bold uppercase text-ink group-hover:text-primary transition-colors">
-            {request.intitule}
+            {/* Le lien couvre toute la carte (pseudo-élément) : un seul élément cliquable, lu une fois. */}
+            <Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-soft">
+              {request.intitule}
+            </Link>
           </h3>
           <p className="mt-0.5 truncate text-caption text-muted">
             {depositDate}
@@ -63,24 +68,16 @@ export default function RequestCard({
           </div>
         )}
 
-        {/* Action button */}
-        <button
-          type="button"
-          onClick={() => onSelect(request.id, request.type)}
-          aria-label={`Consulter le détail du dossier ${request.intitule}`}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-control text-xs font-bold uppercase tracking-label text-ink transition-colors hover:bg-paper hover:text-primary cursor-pointer"
-        >
         <svg
-          className="h-7 w-7"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
+          className="h-7 w-7 text-ink transition-transform duration-200 group-hover:translate-x-1 group-hover:text-primary"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
       </div>
     </article>
   );
