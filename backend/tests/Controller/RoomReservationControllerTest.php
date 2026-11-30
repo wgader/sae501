@@ -393,16 +393,37 @@ final class RoomReservationControllerTest extends WebTestCase
         $this->assertSame(0, $this->em->getRepository(ReservationSalle::class)->count([]));
     }
 
-    public function testOneOffReservationIsRefusedWhileACampaignIsOpen(): void
+    public function testOneOffReservationStaysOpenOutsideTheDaysOfAnOpenCampaign(): void
     {
-        $this->createCampaign(Campaign::STATUS_ACTIVE, '-1 day', '+30 days');
+        // La campagne ouverte attribue les jours de sa période ; les autres restent réservables.
+        $campaign = $this->createCampaign(Campaign::STATUS_ACTIVE, '-1 day', '+30 days');
+        $campaign->setPeriodStart(new \DateTimeImmutable('+4 days'))->setPeriodEnd(new \DateTimeImmutable('+8 days'));
+        $this->em->flush();
         [$user] = $this->createAssociationAndUser('Club Pressé');
         $salle = $this->createSalle('Salle');
 
-        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Ponctuel', '+90 days', '10:00', '12:00');
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Avant la période', '+1 day', '10:00', '12:00');
+        $this->assertResponseStatusCodeSame(201);
 
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Dans la période', '+5 days', '10:00', '12:00');
         $this->assertResponseStatusCodeSame(403);
-        $this->assertSame('ROOM_ONE_OFF_CLOSED', $this->responseData()['code']);
+        $this->assertSame('ROOM_SLOT_IN_CAMPAIGN', $this->responseData()['code']);
+    }
+
+    public function testBookingRulesBlockTheDaysOfAnOpenCampaign(): void
+    {
+        $campaign = $this->createCampaign(Campaign::STATUS_ACTIVE, '-1 day', '+30 days');
+        $campaign->setPeriodStart(new \DateTimeImmutable('2027-09-01'))->setPeriodEnd(new \DateTimeImmutable('2028-06-30'));
+        $this->em->flush();
+        [$user] = $this->createAssociationAndUser('Club Curieux');
+
+        $this->requestWithAuth($user, 'GET', '/api/rooms/booking-rules');
+
+        $this->assertResponseIsSuccessful();
+        self::assertContains(
+            ['start' => '2027-09-01', 'end' => '2028-06-30', 'label' => 'Saison test'],
+            $this->responseData()['blockedPeriods'],
+        );
     }
 
     public function testOneOffReservationCannotTakeADayOfAnUpcomingCampaign(): void

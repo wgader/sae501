@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useAssociationRequests } from '@/hooks/useAssociationRequests';
 import RequestFilterBar from './RequestFilterBar';
 import RequestCard from './RequestCard';
@@ -10,7 +9,6 @@ import ScheduleHistoryPanel from '@/components/schedule-history/ScheduleHistoryP
 import { routes } from '@/lib/routes';
 
 export default function HistoriqueDashboard() {
-  const router = useRouter();
   const {
     items,
     totalItems,
@@ -141,9 +139,7 @@ export default function HistoriqueDashboard() {
                 <RequestCard
                   key={request.id}
                   request={request}
-                  onSelect={(id, type) =>
-                    router.push(routes.request(id, type))
-                  }
+                  href={routes.request(request.id, request.type)}
                 />
               ))}
             </div>

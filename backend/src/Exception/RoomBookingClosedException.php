@@ -6,12 +6,11 @@ namespace App\Exception;
 
 /**
  * Levée quand une demande de salle est déposée hors du circuit ouvert : demande de campagne sans
- * campagne ouverte, ou réservation ponctuelle pendant une campagne ou sur sa période réservable.
+ * campagne ouverte, ou réservation ponctuelle sur un jour attribué par une campagne.
  */
 final class RoomBookingClosedException extends \RuntimeException
 {
     public const CAMPAIGN_CLOSED = 'ROOM_CAMPAIGN_CLOSED';
-    public const ONE_OFF_CLOSED = 'ROOM_ONE_OFF_CLOSED';
     public const SLOT_IN_CAMPAIGN = 'ROOM_SLOT_IN_CAMPAIGN';
 
     public function __construct(

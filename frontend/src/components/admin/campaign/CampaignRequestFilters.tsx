@@ -17,6 +17,8 @@ interface CampaignRequestFiltersProps {
   counts: Record<CampaignRequestStatusFilter, number>;
   salles: { id: number; nom: string }[];
   onChange: (values: CampaignRequestFilterValues) => void;
+  /** Onglet « En conflit » : seulement pour les campagnes, où la mairie départage les demandes. */
+  withConflicts?: boolean;
 }
 
 const STATUS_TABS: { value: CampaignRequestStatusFilter; label: string }[] = [
@@ -48,14 +50,14 @@ const countVariants = cva('rounded-pill px-2 py-0.5 text-caption', {
   },
 });
 
-export default function CampaignRequestFilters({ values, counts, salles, onChange }: CampaignRequestFiltersProps) {
+export default function CampaignRequestFilters({ values, counts, salles, onChange, withConflicts = true }: CampaignRequestFiltersProps) {
   const salleId = useId();
   const searchId = useId();
 
   return (
     <div className="space-y-4">
       <div role="group" aria-label="Filtrer par décision" className="flex flex-wrap gap-2">
-        {STATUS_TABS.map((tab) => {
+        {STATUS_TABS.filter((tab) => withConflicts || tab.value !== 'conflict').map((tab) => {
           const active = values.status === tab.value;
           return (
             <button

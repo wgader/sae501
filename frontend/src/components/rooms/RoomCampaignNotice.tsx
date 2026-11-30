@@ -28,17 +28,17 @@ export default function RoomCampaignNotice({ state, mode }: RoomCampaignNoticePr
     if (state.active && campaign) {
       return (
         <Notice
-          tone="locked"
-          title="Réservations ponctuelles suspendues pendant la campagne"
+          tone="info"
+          title="Une campagne est ouverte"
           action={
             <Link href="/campagne" className={linkClassName}>
-              Déposer une demande de campagne
+              Déposer des vœux de campagne
               <IconArrowRight />
             </Link>
           }
         >
-          La campagne « {campaign.seasonLabel} » est ouverte jusqu’au {formatInstant(campaign.closingAt)}. Les réservations
-          ponctuelles reprendront à sa clôture, sur les créneaux restés libres.
+          {period ? `Les créneaux ${period}` : 'Les créneaux de la saison'} sont attribués par la campagne « {campaign.seasonLabel} »,
+          ouverte jusqu’au {formatInstant(campaign.closingAt)}. Les autres jours restent réservables ici, au premier arrivé.
         </Notice>
       );
     }
