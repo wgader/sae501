@@ -116,12 +116,10 @@ test.describe('Choix d’une salle', () => {
         await expect(page.getByText('Salle déjà réservée')).toHaveCount(0);
         await expect(page.getByText('Petite salle libre')).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Filtres' }).click();
-        await page.getByLabel('Accessible aux personnes à mobilité réduite').check();
-        await page.getByRole('button', { name: 'Voir 1 salle' }).click();
+        // Les filtres sont dans la barre latérale et s’appliquent tout de suite.
+        await page.getByLabel('Accès PMR uniquement').check();
 
         await expect(page.getByText('1 salle libre')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Filtres (1)' })).toBeVisible();
     });
 
     test('Le calendrier barre les jours complets et limite la durée', async ({ page }) => {
