@@ -238,7 +238,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         }
         $roles[] = 'ROLE_USER';
 
-        return array_unique($roles);
+        return array_values(array_unique($roles));
     }
 
     /** @param list<string> $roles */

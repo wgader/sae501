@@ -6,7 +6,7 @@ import SlotPicker from '@/components/booking/SlotPicker';
 import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
 import EquipmentDetailVisual from '@/components/equipment/EquipmentDetailVisual';
 import EquipmentQuantitySelector from '@/components/equipment/EquipmentQuantitySelector';
-import EquipmentReservationRecap from '@/components/equipment/reservation/EquipmentReservationRecap';
+import EquipmentReservationPanel from '@/components/equipment/reservation/EquipmentReservationPanel';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
 import { IconArrowLeft, IconCampagne, IconMateriel } from '@/components/ui/icons';
@@ -131,72 +131,81 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
         </ul>
       </header>
 
-      <EquipmentDetailVisual equipment={equipment} />
-
-      {equipment.description && <p className="max-w-3xl text-body text-ink">{equipment.description}</p>}
-
-      {equipment.consignesUtilisation && (
-        <Notice tone="info" title="Consignes d’utilisation">
-          {equipment.consignesUtilisation}
-        </Notice>
-      )}
-
       <div className="grid items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-8">
-          <section aria-labelledby="equipment-period-title" className="rounded-card border border-line bg-white p-5 sm:p-6">
-            <h2 id="equipment-period-title" className="text-lg font-black text-ink">
-              Vos dates
-            </h2>
-            <p role="status" className="mt-1 mb-5 text-body-sm text-muted">
-              {occupancy.loading && !context
-                ? 'Vérification des disponibilités…'
-                : 'Touchez le jour de retrait, puis le jour de restitution.'}
-            </p>
-            {occupancy.occupancy && (
-              <p className="-mt-3 mb-5 text-body-sm text-ink">
-                Service de prêt ouvert de {formatTime(occupancy.occupancy.deskOpening)} à {formatTime(occupancy.occupancy.deskClosing)}
-                {occupancy.occupancy.pickupLocation && <> · {occupancy.occupancy.pickupLocation}</>}
-              </p>
-            )}
-            {occupancy.failed && (
-              <Notice
-                tone="danger"
-                title="Disponibilités indisponibles"
-                action={
-                  <Button variant="secondary" size="sm" onClick={occupancy.refresh}>
-                    Réessayer
-                  </Button>
-                }
-              >
-                Impossible de charger le calendrier de cet équipement.
-              </Notice>
-            )}
-            {context && (
-              <SlotPicker slot={slot} context={context} onChange={setRawSlot} startLabel="Retrait" endLabel="Restitution" partialLabel="Stock limité" />
-            )}
-          </section>
+        <div className="space-y-5 lg:col-span-7">
+          <EquipmentDetailVisual equipment={equipment} />
+          {equipment.description && <p className="text-body text-ink">{equipment.description}</p>}
+          {equipment.consignesUtilisation && (
+            <Notice tone="info" title="Consignes d’utilisation">
+              {equipment.consignesUtilisation}
+            </Notice>
+          )}
+        </div>
 
-          <section aria-labelledby="equipment-request-title" className="space-y-5 rounded-card border border-line bg-white p-5 sm:p-6">
-            <h2 id="equipment-request-title" className="text-lg font-black text-ink">
-              Votre demande
-            </h2>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="status">
-                <p className={fieldLabelVariants()}>Quantité</p>
-                <p className="mt-1 text-body-sm text-muted">
-                  {!isSlotComplete(slot) && 'Choisissez d’abord vos dates.'}
-                  {stock.loading && 'Vérification du stock…'}
-                  {stock.failed && 'Stock impossible à vérifier.'}
-                  {stock.available !== null && `${stock.available} disponible${stock.available > 1 ? 's' : ''} sur cette période`}
+        <EquipmentReservationPanel
+          slot={slot}
+          quantity={quantity}
+          canSubmit={canSubmit}
+          isSubmitting={isSubmitting}
+          error={error}
+          hint={hint}
+          selectionControls={
+            <>
+              <section aria-labelledby="equipment-period-title" className="space-y-4">
+                <h3 id="equipment-period-title" className="text-label font-bold uppercase tracking-label text-muted">
+                  Vos dates
+                </h3>
+                <p role="status" className="text-body-sm text-muted">
+                  {occupancy.loading && !context
+                    ? 'Vérification des disponibilités…'
+                    : 'Touchez le jour de retrait, puis le jour de restitution.'}
                 </p>
-                {requestLimit !== null && stock.available !== null && stock.available > requestLimit && (
-                  <p className="mt-1 text-meta text-muted">La mairie limite chaque demande à {requestLimit} unité{requestLimit > 1 ? 's' : ''}.</p>
+                {occupancy.occupancy && (
+                  <p className="text-body-sm text-ink">
+                    Service de prêt ouvert de {formatTime(occupancy.occupancy.deskOpening)} à {formatTime(occupancy.occupancy.deskClosing)}
+                    {occupancy.occupancy.pickupLocation && <> · {occupancy.occupancy.pickupLocation}</>}
+                  </p>
                 )}
-              </div>
-              {hasStock && <EquipmentQuantitySelector quantity={quantity} maximum={maximum} onChange={setRequestedQuantity} />}
-            </div>
+                {occupancy.failed && (
+                  <Notice
+                    tone="danger"
+                    title="Disponibilités indisponibles"
+                    action={
+                      <Button variant="secondary" size="sm" onClick={occupancy.refresh}>
+                        Réessayer
+                      </Button>
+                    }
+                  >
+                    Impossible de charger le calendrier de cet équipement.
+                  </Notice>
+                )}
+                {context && (
+                  <SlotPicker slot={slot} context={context} onChange={setRawSlot} startLabel="Retrait" endLabel="Restitution" partialLabel="Stock limité" />
+                )}
+              </section>
 
+              <section aria-labelledby="equipment-quantity-title" className="space-y-3 border-t border-line pt-4">
+                <h3 id="equipment-quantity-title" className={fieldLabelVariants()}>
+                  Quantité souhaitée
+                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div role="status">
+                    <p className="text-body-sm text-muted">
+                      {!isSlotComplete(slot) && 'Choisissez d’abord vos dates.'}
+                      {stock.loading && 'Vérification du stock…'}
+                      {stock.failed && 'Stock impossible à vérifier.'}
+                      {stock.available !== null && `${stock.available} disponible${stock.available > 1 ? 's' : ''} sur cette période`}
+                    </p>
+                    {requestLimit !== null && stock.available !== null && stock.available > requestLimit && (
+                      <p className="mt-1 text-meta text-muted">La mairie limite chaque demande à {requestLimit} unité{requestLimit > 1 ? 's' : ''}.</p>
+                    )}
+                  </div>
+                  {hasStock && <EquipmentQuantitySelector quantity={quantity} maximum={maximum} onChange={setRequestedQuantity} />}
+                </div>
+              </section>
+            </>
+          }
+          finalField={
             <div>
               <label htmlFor={motifId} className={fieldLabelVariants()}>
                 Motif de l’événement *
@@ -211,16 +220,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                 className={fieldControlVariants()}
               />
             </div>
-          </section>
-        </div>
-
-        <EquipmentReservationRecap
-          slot={slot}
-          quantity={quantity}
-          canSubmit={canSubmit}
-          isSubmitting={isSubmitting}
-          error={error}
-          hint={hint}
+          }
         />
       </div>
     </form>

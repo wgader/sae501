@@ -1,5 +1,6 @@
 'use client';
 
+import AdminStatusFilterTabs, { type AdminStatusFilterTab } from '@/components/admin/AdminStatusFilterTabs';
 import type { AdminEquipmentReservation } from '@/lib/api';
 
 export type EquipmentReservationStatus = AdminEquipmentReservation['statut'] | '';
@@ -11,37 +12,24 @@ type Props = {
 };
 
 const tabs: Array<{ value: EquipmentReservationStatus; label: string; count: keyof Props['counts'] | null }> = [
-  { value: 'En attente', label: 'En attente', count: 'pending' },
-  { value: 'Validée', label: 'Accepté', count: 'validated' },
-  { value: 'Refusée', label: 'Refusé', count: 'refused' },
+  { value: 'En attente', label: 'EN ATTENTE', count: 'pending' },
+  { value: 'Validée', label: 'ACCEPTÉ', count: 'validated' },
+  { value: 'Refusée', label: 'REFUSÉ', count: 'refused' },
 ];
 
 export default function EquipmentReservationStatusTabs({ activeStatus, counts, onChange }: Props) {
+  const filterTabs: AdminStatusFilterTab<EquipmentReservationStatus>[] = tabs.map((tab) => ({
+    value: tab.value,
+    label: tab.label,
+    count: tab.count === null ? null : counts[tab.count],
+  }));
+
   return (
-    <nav className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filtres de statut des réservations">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          role="tab"
-          aria-selected={activeStatus === tab.value}
-          onClick={() => onChange(tab.value)}
-          className={`inline-flex cursor-pointer items-center gap-2 rounded-pill border px-4 py-2 text-meta font-bold transition-colors ${
-            activeStatus === tab.value
-              ? 'border-primary bg-primary text-white'
-              : 'border-line bg-white text-ink hover:bg-paper'
-          }`}
-        >
-          <span>{tab.label}</span>
-          {tab.count !== null && (
-            <span className={`rounded-pill px-2 py-0.5 text-caption ${
-              activeStatus === tab.value ? 'bg-white/20 text-white' : 'bg-paper text-muted'
-            }`}>
-              {counts[tab.count]}
-            </span>
-          )}
-        </button>
-      ))}
-    </nav>
+    <AdminStatusFilterTabs
+      activeTab={activeStatus}
+      onTabChange={onChange}
+      tabs={filterTabs}
+      ariaLabel="Filtres de statut des réservations"
+    />
   );
 }

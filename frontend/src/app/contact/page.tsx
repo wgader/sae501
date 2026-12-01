@@ -1,6 +1,5 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import LandingFooter from '@/components/landing/LandingFooter';
 import ContactForm from '@/components/contact/ContactForm';
 
 export default function ContactPage() {
@@ -63,7 +62,6 @@ export default function ContactPage() {
           </section>
         </div>
       </main>
-      <LandingFooter />
     </div>
   );
 }

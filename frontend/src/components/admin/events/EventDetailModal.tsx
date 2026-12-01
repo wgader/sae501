@@ -1,17 +1,14 @@
 'use client';
 
 import type { ExternalEvent, ExternalEventFile } from '@/lib/api';
-import EventStatusBadge from './EventStatusBadge';
 
 interface EventDetailModalProps {
   event: ExternalEvent;
   isLoading: boolean;
   detailError: string | null;
   downloadingFileId: number | null;
-  isValidating: boolean;
   onClose: () => void;
   onDownload: (file: ExternalEventFile) => void;
-  onValidate: () => void;
 }
 
 function formatDate(value: string, withTime = false): string {
@@ -33,10 +30,8 @@ export default function EventDetailModal({
   isLoading,
   detailError,
   downloadingFileId,
-  isValidating,
   onClose,
   onDownload,
-  onValidate,
 }: EventDetailModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onMouseDown={(mouseEvent) => { if (mouseEvent.target === mouseEvent.currentTarget) onClose(); }}>
@@ -46,8 +41,7 @@ export default function EventDetailModal({
           <button type="button" onClick={onClose} aria-label="Fermer la fiche" className="rounded-lg p-2 text-muted transition hover:bg-paper hover:text-ink">×</button>
         </header>
         <div className="space-y-6 px-6 py-6 sm:px-8">
-          {event.status.toUpperCase() === 'PENDING' && <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold text-amber-900">Dossier en attente d’instruction</p><p className="mt-1 text-xs text-amber-800">La validation rendra cet événement accepté par la Mairie.</p></div><button type="button" onClick={onValidate} disabled={isValidating || isLoading} className="rounded-lg bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white disabled:cursor-wait disabled:opacity-60">{isValidating ? 'Validation...' : 'Valider l’événement'}</button></div>}
-          <div className="flex flex-wrap items-center justify-between gap-3"><EventStatusBadge status={event.status} /><span className="text-xs text-muted">Déclaré le {formatDate(event.created_at)}</span></div>
+          <div className="flex justify-end"><span className="text-xs text-muted">Déclaré le {formatDate(event.created_at)}</span></div>
           <dl className="grid gap-4 rounded-2xl bg-paper p-5 sm:grid-cols-2">
             <div><dt className="text-xs text-muted">Type de manifestation</dt><dd className="mt-1 text-sm font-bold">{event.event_type}</dd></div>
             <div><dt className="text-xs text-muted">Lieu</dt><dd className="mt-1 text-sm font-bold">{event.location}</dd></div>

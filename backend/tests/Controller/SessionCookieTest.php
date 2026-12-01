@@ -38,12 +38,14 @@ final class SessionCookieTest extends ControllerRouteTestCase
 
     public function testAdminLoginSetsTheCookieAndTheSessionEndpointUsesIt(): void
     {
-        $this->createUser('agent@example.test', 'mairie', ['ROLE_ADMIN']);
+        $this->createUser('agent@example.test', 'mairie', ['ROLE_MAIRIE', 'ROLE_ADMIN']);
 
         $this->requestJson('POST', '/api/auth/admin/login', ['email' => 'agent@example.test', 'password' => $this->password]);
         $this->assertResponseIsSuccessful();
         $this->assertSessionCookieIsSafe();
-        self::assertStringNotContainsString('"token"', (string) $this->client->getResponse()->getContent());
+        $profile = json_decode((string) $this->client->getResponse()->getContent(), false, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($profile->user->roles);
+        self::assertSame(['ROLE_MAIRIE', 'ROLE_ADMIN', 'ROLE_USER'], $profile->user->roles);
 
         // Le navigateur renvoie le cookie : aucune en-tête Authorization nécessaire.
         $this->client->request('GET', '/api/auth/session');

@@ -43,7 +43,7 @@ final class EquipmentReservationStatusNotifier
             'Validée' === $status
                 ? 'emails/equipment_reservation_validated.html.twig'
                 : 'emails/equipment_reservation_refused.html.twig',
-            'Refusée' === $status ? ['noteInterne' => $reservation->getNoteInterne()] : [],
+            ['messageMairie' => $reservation->getObservations()],
         );
     }
 

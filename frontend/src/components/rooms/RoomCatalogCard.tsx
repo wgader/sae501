@@ -11,6 +11,7 @@ interface RoomCatalogCardProps {
   unavailableReason?: string;
   onReserve: (room: PublicRoom) => void;
   selected?: boolean;
+  reserveLabel?: string;
 }
 
 export default function RoomCatalogCard({
@@ -19,6 +20,7 @@ export default function RoomCatalogCard({
   unavailableReason,
   onReserve,
   selected = false,
+  reserveLabel = 'Choisir cette salle',
 }: RoomCatalogCardProps) {
   const [hasBrokenImage, setHasBrokenImage] = useState(false);
   const imageUrl = getMediaUrl(room.imageUrl);
@@ -86,7 +88,7 @@ export default function RoomCatalogCard({
               onClick={() => onReserve(room)}
               className="w-full rounded-lg bg-primary py-2.5 text-center text-xs font-bold uppercase tracking-wider text-white shadow-xs transition-colors hover:bg-primary-hover cursor-pointer"
             >
-              {selected ? 'Salle sélectionnée' : 'Choisir cette salle'}
+              {selected ? 'Salle sélectionnée' : reserveLabel}
             </button>
           ) : (
             <button

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\AppSettings;
+use App\Entity\RoomCategory;
 use App\Entity\Salle;
 use App\Repository\SalleRepository;
 use App\Security\ModuleVoter;
 use App\Service\AppSettingsService;
+use App\Service\RoomCategoryService;
 use App\Service\RoomReservationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -23,6 +25,7 @@ final class RoomCatalogController extends AbstractController
         private readonly SalleRepository $salleRepository,
         private readonly RoomReservationService $reservationService,
         private readonly AppSettingsService $settings,
+        private readonly RoomCategoryService $roomCategories,
     ) {
     }
 
@@ -31,10 +34,23 @@ final class RoomCatalogController extends AbstractController
     public function list(): JsonResponse
     {
         $rooms = $this->salleRepository->findAvailableForCatalog();
+        $labels = $this->roomCategories->labels();
 
         return $this->json(array_map(
-            fn (Salle $salle): array => self::serializeRoom($salle, $this->settings->current()),
+            fn (Salle $salle): array => self::serializeRoom($salle, $this->settings->current(), $labels[$salle->getTypologie()] ?? null),
             $rooms,
+        ));
+    }
+
+    #[Route('/api/rooms/categories', name: 'app_room_catalog_categories', methods: ['GET'])]
+    public function categories(): JsonResponse
+    {
+        return $this->json(array_map(
+            static fn (RoomCategory $category): array => [
+                'code' => $category->getCode(),
+                'label' => $category->getLabel(),
+            ],
+            $this->roomCategories->list(),
         ));
     }
 
@@ -67,20 +83,24 @@ final class RoomCatalogController extends AbstractController
         ];
 
         $rooms = $this->salleRepository->findForMap($filters);
+        $labels = $this->roomCategories->labels();
 
         return $this->json(array_map(
-            static fn (Salle $salle): array => [
-                'id' => $salle->getId(),
-                'nom' => $salle->getNom(),
-                'adresse' => $salle->getAdresse(),
-                'imageUrl' => $salle->getImagePath(),
-                'capaciteMax' => $salle->getCapaciteMax(),
-                'accesPmr' => $salle->isAccesPmr(),
-                'typologie' => $salle->getTypologie(),
-                'equipementsInclus' => $salle->getEquipementsInclus(),
-                'latitude' => $salle->getLatitude(),
-                'longitude' => $salle->getLongitude(),
-            ],
+            static function (Salle $salle) use ($labels): array {
+                return [
+                    'id' => $salle->getId(),
+                    'nom' => $salle->getNom(),
+                    'adresse' => $salle->getAdresse(),
+                    'imageUrl' => $salle->getImagePath(),
+                    'capaciteMax' => $salle->getCapaciteMax(),
+                    'accesPmr' => $salle->isAccesPmr(),
+                    'typologie' => $salle->getTypologie(),
+                    'typologieLabel' => $labels[$salle->getTypologie()] ?? null,
+                    'equipementsInclus' => $salle->getEquipementsInclus(),
+                    'latitude' => $salle->getLatitude(),
+                    'longitude' => $salle->getLongitude(),
+                ];
+            },
             $rooms,
         ));
     }
@@ -97,7 +117,7 @@ final class RoomCatalogController extends AbstractController
     /**
      * @return array<string, mixed>
      */
-    public static function serializeRoom(Salle $salle, AppSettings $settings): array
+    public static function serializeRoom(Salle $salle, AppSettings $settings, ?string $typologieLabel = null): array
     {
         return [
             'id' => $salle->getId(),
@@ -108,6 +128,7 @@ final class RoomCatalogController extends AbstractController
             'capaciteMax' => $salle->getCapaciteMax(),
             'accesPmr' => $salle->isAccesPmr(),
             'typologie' => $salle->getTypologie(),
+            'typologieLabel' => $typologieLabel,
             'equipementsInclus' => $salle->getEquipementsInclus(),
             'latitude' => $salle->getLatitude(),
             'longitude' => $salle->getLongitude(),

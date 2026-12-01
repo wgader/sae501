@@ -1,57 +1,34 @@
 'use client';
 
-type StatusFilter = 'ALL' | 'PENDING' | 'VALIDATED' | 'REFUSED';
+import AdminStatusFilterTabs, { type AdminStatusFilterTab } from '@/components/admin/AdminStatusFilterTabs';
+
+type EventPeriodFilter = 'CURRENT' | 'FUTURE' | 'PAST';
 
 interface EventFiltersProps {
-  statusFilter: StatusFilter;
-  dateFilter: string;
-  onStatusChange: (value: StatusFilter) => void;
-  onDateChange: (value: string) => void;
+  periodFilter: EventPeriodFilter;
+  onPeriodChange: (value: EventPeriodFilter) => void;
 }
 
-const statuses: Array<[StatusFilter, string]> = [
-  ['ALL', 'Tous'],
-  ['PENDING', 'En attente'],
-  ['VALIDATED', 'Validés'],
-  ['REFUSED', 'Refusés'],
+const periods: ReadonlyArray<AdminStatusFilterTab<EventPeriodFilter>> = [
+  { value: 'CURRENT', label: 'EN COURS' },
+  { value: 'FUTURE', label: 'FUTUR' },
+  { value: 'PAST', label: 'PASSÉ' },
 ];
 
 export default function EventFilters({
-  statusFilter,
-  dateFilter,
-  onStatusChange,
-  onDateChange,
+  periodFilter,
+  onPeriodChange,
 }: EventFiltersProps) {
   return (
-    <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-      <nav aria-label="Filtrer par statut" className="flex flex-wrap gap-2">
-        {statuses.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onStatusChange(value)}
-            aria-pressed={statusFilter === value}
-            className={`min-h-10 min-w-0 rounded-control border px-4 py-2 text-xs font-bold uppercase tracking-label ${
-              statusFilter === value
-                ? 'border-primary bg-primary text-white'
-                : 'border-line bg-paper text-ink hover:border-primary'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-        Date de début
-        <input
-          type="date"
-          value={dateFilter}
-          onChange={(event) => onDateChange(event.target.value)}
-          className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"
-        />
-      </label>
+    <div className="mt-6">
+      <AdminStatusFilterTabs
+        activeTab={periodFilter}
+        onTabChange={onPeriodChange}
+        tabs={periods}
+        ariaLabel="Afficher les événements par période"
+      />
     </div>
   );
 }
 
-export type { StatusFilter };
+export type { EventPeriodFilter };

@@ -5,12 +5,6 @@ import { getMediaUrl, type PublicRoom } from '@/lib/api';
  * textContent : aucune donnée n’est jamais interprétée comme du HTML.
  */
 
-export const TYPOLOGIE_LABELS: Record<string, string> = {
-  gymnase: 'Gymnase',
-  salle_polyvalente: 'Salle polyvalente',
-  salle_reunion: 'Salle de réunion',
-};
-
 /** Couleur du repère selon la typologie (tokens du thème), choisie parmi des valeurs fixes. */
 function pinTone(typologie: PublicRoom['typologie']): string {
   switch (typologie) {
@@ -87,7 +81,7 @@ export function createPopupElement(room: PublicRoom): HTMLElement {
 
   const text = styled(document.createElement('div'), 'min-w-0 flex-1');
   text.appendChild(styled(document.createElement('p'), 'truncate text-sm font-black', room.nom));
-  const typology = room.typologie ? TYPOLOGIE_LABELS[room.typologie] ?? 'Salle' : 'Salle';
+  const typology = room.typologieLabel ?? 'Salle';
   text.appendChild(styled(document.createElement('p'), 'mt-0.5 text-xs font-semibold text-muted', `Capacité : ${room.capaciteMax} pers. · ${typology}`));
   text.appendChild(styled(document.createElement('span'),
     'mt-2 inline-block rounded-md bg-primary-soft px-2.5 py-1 text-caption font-extrabold text-primary',
