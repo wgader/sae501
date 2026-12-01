@@ -439,12 +439,35 @@ export function IconAccessible({ className = 'h-4 w-4', 'aria-hidden': ariaHidde
   );
 }
 
+export function IconCoffreFort({ className = 'h-5 w-5', 'aria-hidden': ariaHidden = true }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden={ariaHidden}>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 9v-2M12 15v2M9 12H7M15 12h2" />
+      <path d="M6 4V3M18 4V3" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
 export function IconReglages({ className = 'h-5 w-5', 'aria-hidden': ariaHidden = true }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden={ariaHidden}>
       <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
       <circle cx="16" cy="7" r="2" />
       <circle cx="10" cy="17" r="2" />
+    </svg>
+  );
+}
+
+export function IconDocuments({ className = 'h-5 w-5', 'aria-hidden': ariaHidden = true }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden={ariaHidden} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" y1="13" x2="8" y2="13" />
+      <line x1="16" y1="17" x2="8" y2="17" />
+      <line x1="10" y1="9" x2="8" y2="9" />
     </svg>
   );
 }
