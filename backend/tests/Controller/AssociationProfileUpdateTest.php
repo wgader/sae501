@@ -65,6 +65,20 @@ final class AssociationProfileUpdateTest extends ControllerRouteTestCase
         self::assertArrayHasKey('categorie', $errors);
     }
 
+    public function testAbsurdMembersCountsAreRefused(): void
+    {
+        $this->signInAssociationMember(['salles']);
+
+        foreach ([1000000000000, '1e3', 2.5, 100001] as $members) {
+            $this->requestJson('PATCH', '/api/account/profile', ['nombreMembres' => $members]);
+            $this->assertResponseStatusCodeSame(422);
+            self::assertArrayHasKey('nombreMembres', $this->response()['errors']);
+        }
+
+        $this->requestJson('PATCH', '/api/account/profile', ['nombreMembres' => 100000]);
+        $this->assertResponseIsSuccessful();
+    }
+
     public function testAccountWithoutAssociationCannotSendAssociationFields(): void
     {
         $this->authenticateAsAdmin();

@@ -6,8 +6,10 @@ import Dialog from '@/components/ui/Dialog';
 import FormField from '@/components/ui/FormField';
 import Notice from '@/components/ui/Notice';
 import AssociationIdentityFields from '@/components/shared/AssociationIdentityFields';
-import { apiFieldErrors, updateAssociationIdentity, type Association } from '@/lib/api';
-import { identityPayload, type AssociationIdentityForm } from '@/lib/associationCategories';
+import ProfilePhoto from '@/components/profile/ProfilePhoto';
+import { apiFieldErrors, deleteAdminAssociationPhoto, updateAssociationIdentity, uploadAdminAssociationPhoto, type Association } from '@/lib/api';
+import { getAssociationInitials } from '@/lib/authUtils';
+import { identityPayload, membersError, type AssociationIdentityForm } from '@/lib/associationCategories';
 
 type ContactForm = { prenom: string; nom: string; email: string; telephone: string };
 
@@ -16,10 +18,12 @@ interface AssociationEditDialogProps {
   open: boolean;
   onClose: () => void;
   onSaved: (updated: Association) => void;
+  /** Photo changée : la fiche se met à jour sans fermer la fenêtre. */
+  onPhotoChange: (updated: Association) => void;
 }
 
 /** La mairie corrige le nom, les adhérents, la catégorie et le contact d'une association. */
-export default function AssociationEditDialog({ association, open, onClose, onSaved }: AssociationEditDialogProps) {
+export default function AssociationEditDialog({ association, open, onClose, onSaved, onPhotoChange }: AssociationEditDialogProps) {
   const contact = association.contact;
   const [identity, setIdentity] = useState<AssociationIdentityForm>({
     nom: association.nom,
@@ -38,6 +42,8 @@ export default function AssociationEditDialog({ association, open, onClose, onSa
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // L'erreur est déjà affichée sous le champ : inutile d'interroger le serveur.
+    if (membersError(identity.nombreMembres)) return;
     setSaving(true);
     setErrors({});
     setMessage('');
@@ -84,6 +90,18 @@ export default function AssociationEditDialog({ association, open, onClose, onSa
       description="Les changements sont visibles tout de suite par l’association."
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+        {/* La photo s'enregistre dès qu'elle est choisie, indépendamment du bouton Enregistrer. */}
+        <section aria-label="Photo de l’association">
+          <ProfilePhoto
+            logoUrl={association.logoUrl ?? null}
+            initials={getAssociationInitials(association.nom)}
+            editable
+            onUpload={(file) => uploadAdminAssociationPhoto(association.id, file)}
+            onRemove={() => deleteAdminAssociationPhoto(association.id)}
+            onChange={onPhotoChange}
+          />
+        </section>
+
         <fieldset className="flex flex-col gap-6">
           <legend className="mb-4 text-label font-bold uppercase tracking-section text-primary">Identité</legend>
           <AssociationIdentityFields

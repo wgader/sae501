@@ -20,7 +20,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  *   REFUSED            → refusée par la mairie
  *   SUSPENDED          → suspendue par l'admin
  *
- * Modules activés par la mairie selon les besoins de l'association.
+ * Tous les modules sont actifs à la création ; la mairie peut ensuite en retirer.
  */
 #[ORM\Entity(repositoryClass: AssociationRepository::class)]
 class Association
@@ -31,6 +31,9 @@ class Association
         'REFUSED',
         'SUSPENDED',
     ];
+
+    /** Plafond réaliste du nombre d’adhérents : bloque les saisies aberrantes. */
+    public const MAX_MEMBERS = 100000;
 
     /** Catégories d’activité proposées à l’association et à la mairie. */
     public const CATEGORIES = [
@@ -57,6 +60,7 @@ class Association
     /** Renseigné plus tard (demande de subvention, profil, etc.) */
     #[ORM\Column(nullable: true)]
     #[Assert\Positive(message: 'Le nombre de membres doit être positif.')]
+    #[Assert\LessThanOrEqual(value: self::MAX_MEMBERS, message: 'Le nombre d’adhérents ne peut pas dépasser {{ compared_value }}.')]
     private ?int $nombreMembres = null;
 
     /** Catégorie d’activité, choisie dans CATEGORIES ; facultative. */
@@ -79,14 +83,14 @@ class Association
     private string $statut = 'PENDING_VALIDATION';
 
     /** Modules activés/désactivés par la mairie depuis l'interface admin */
-    #[ORM\Column(options: ['default' => false])]
-    private bool $moduleSubventionActif = false;
+    #[ORM\Column(options: ['default' => true])]
+    private bool $moduleSubventionActif = true;
 
-    #[ORM\Column(options: ['default' => false])]
-    private bool $moduleMaterielActif = false;
+    #[ORM\Column(options: ['default' => true])]
+    private bool $moduleMaterielActif = true;
 
-    #[ORM\Column(options: ['default' => false])]
-    private bool $moduleSalleActif = false;
+    #[ORM\Column(options: ['default' => true])]
+    private bool $moduleSalleActif = true;
 
     #[ORM\Column(options: ['default' => true])]
     private bool $moduleEvenementActif = true;
@@ -110,9 +114,10 @@ class Association
     {
         $this->createdAt = new \DateTimeImmutable();
         $this->statut = 'PENDING_VALIDATION';
-        $this->moduleSubventionActif = false;
-        $this->moduleMaterielActif = false;
-        $this->moduleSalleActif = false;
+        // Tous les modules sont ouverts par défaut ; la mairie peut en retirer depuis la fiche.
+        $this->moduleSubventionActif = true;
+        $this->moduleMaterielActif = true;
+        $this->moduleSalleActif = true;
         $this->moduleEvenementActif = true;
         $this->users = new ArrayCollection();
         $this->documentJustificatifs = new ArrayCollection();

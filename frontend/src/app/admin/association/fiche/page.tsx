@@ -43,6 +43,7 @@ export default function AssociationInformationsPage() {
           association={association}
           open
           onClose={() => setEditing(false)}
+          onPhotoChange={replaceAssociation}
           onSaved={(updated) => {
             replaceAssociation(updated);
             setEditing(false);

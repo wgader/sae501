@@ -4,8 +4,8 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Exception\AssociationProfileValidationException;
+use App\Service\AssociationPhotoService;
 use App\Service\AssociationProfileService;
-use App\Service\ImageStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -18,8 +18,6 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/api/account/profile')]
 final class AccountProfileController extends AbstractController
 {
-    private const PHOTO_FOLDER = 'associations';
-
     #[Route('', name: 'account_profile_show', methods: ['GET'])]
     public function show(#[CurrentUser] User $user): JsonResponse
     {
@@ -86,12 +84,8 @@ final class AccountProfileController extends AbstractController
      * Seul un membre de l’association peut la changer ; l’ancienne image est supprimée.
      */
     #[Route('/photo', name: 'account_profile_photo_update', methods: ['POST'])]
-    public function updatePhoto(
-        Request $request,
-        #[CurrentUser] User $user,
-        ImageStorage $imageStorage,
-        EntityManagerInterface $entityManager,
-    ): JsonResponse {
+    public function updatePhoto(Request $request, #[CurrentUser] User $user, AssociationPhotoService $photos): JsonResponse
+    {
         $association = $user->getAssociation();
         if (null === $association) {
             return $this->json(['message' => 'Votre compte n’est rattaché à aucune association.'], Response::HTTP_FORBIDDEN);
@@ -103,38 +97,23 @@ final class AccountProfileController extends AbstractController
         }
 
         try {
-            $path = $imageStorage->store($photo, self::PHOTO_FOLDER);
+            $photos->replace($association, $photo);
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        $previous = $association->getLogoUrl();
-        $association->setLogoUrl($path);
-        $entityManager->flush();
-        if (null !== $previous) {
-            $imageStorage->delete($previous, self::PHOTO_FOLDER);
         }
 
         return $this->json(self::serializeProfile($user));
     }
 
     #[Route('/photo', name: 'account_profile_photo_delete', methods: ['DELETE'])]
-    public function deletePhoto(
-        #[CurrentUser] User $user,
-        ImageStorage $imageStorage,
-        EntityManagerInterface $entityManager,
-    ): JsonResponse {
+    public function deletePhoto(#[CurrentUser] User $user, AssociationPhotoService $photos): JsonResponse
+    {
         $association = $user->getAssociation();
         if (null === $association) {
             return $this->json(['message' => 'Votre compte n’est rattaché à aucune association.'], Response::HTTP_FORBIDDEN);
         }
 
-        $previous = $association->getLogoUrl();
-        $association->setLogoUrl(null);
-        $entityManager->flush();
-        if (null !== $previous) {
-            $imageStorage->delete($previous, self::PHOTO_FOLDER);
-        }
+        $photos->remove($association);
 
         return $this->json(self::serializeProfile($user));
     }

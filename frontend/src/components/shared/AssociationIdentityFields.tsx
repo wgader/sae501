@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import FormField, { formFieldInputVariants, formFieldLabelVariants } from '@/components/ui/FormField';
-import { ASSOCIATION_CATEGORIES, type AssociationIdentityForm } from '@/lib/associationCategories';
+import { ASSOCIATION_CATEGORIES, membersError, sanitizeMembers, type AssociationIdentityForm } from '@/lib/associationCategories';
 
 interface AssociationIdentityFieldsProps {
   value: AssociationIdentityForm;
@@ -13,6 +13,9 @@ interface AssociationIdentityFieldsProps {
  * Partagé par le profil de l'association et par la fiche côté mairie.
  */
 export default function AssociationIdentityFields({ value, errors, onChange }: AssociationIdentityFieldsProps) {
+  // Erreur locale immédiate (0, plus de 100 000…) ; celle du serveur reste prioritaire.
+  const membersMessage = errors.nombreMembres ?? membersError(value.nombreMembres) ?? undefined;
+
   return (
     <div className="grid gap-6 sm:grid-cols-2">
       <FormField
@@ -29,14 +32,15 @@ export default function AssociationIdentityFields({ value, errors, onChange }: A
       <FormField
         label="Nombre d’adhérents"
         name="nombreMembres"
-        type="number"
+        type="text"
         inputMode="numeric"
-        min={1}
+        pattern="[0-9]*"
+        autoComplete="off"
         required={false}
         value={value.nombreMembres}
-        error={errors.nombreMembres}
-        aria-invalid={Boolean(errors.nombreMembres)}
-        onChange={(event) => onChange('nombreMembres', event.target.value)}
+        error={membersMessage}
+        aria-invalid={Boolean(membersMessage)}
+        onChange={(event) => onChange('nombreMembres', sanitizeMembers(event.target.value))}
       />
       <label className={formFieldLabelVariants()}>
         <span>Catégorie d’activité</span>
