@@ -1,6 +1,6 @@
 export type AssociationStatus = 'PENDING_VALIDATION' | 'VALIDATED' | 'REFUSED' | 'SUSPENDED';
 export type AssociationModule = 'evenements' | 'subventions' | 'materiel' | 'salles';
-export type RoomTypologie = 'gymnase' | 'salle_polyvalente' | 'salle_reunion';
+export type RoomTypologie = string;
 
 export type AssociationContact = {
   nom: string;
@@ -63,6 +63,7 @@ export type Salle = {
   capaciteMax: number;
   accesPmr: boolean;
   typologie?: RoomTypologie;
+  typologieLabel?: string | null;
   equipementsInclus: string[];
   latitude?: number | null;
   longitude?: number | null;
@@ -151,6 +152,7 @@ export type AdminEquipmentReservation = EquipmentReservation & {
   createdAt: string | null;
   updatedAt: string | null;
   noteInterne: string | null;
+  observations: string | null;
   association: {
     id: number | null;
     nom: string | null;
@@ -713,6 +715,16 @@ export type EquipmentSettingsInput = Pick<
 export type EquipmentCategory = {
   code: string;
   label: string;
+};
+
+export type RoomCategory = {
+  code: string;
+  label: string;
+};
+
+export type AdminRoomCategory = RoomCategory & {
+  id: number;
+  roomCount: number;
 };
 
 export type AdminEquipmentCategory = EquipmentCategory & {

@@ -147,9 +147,36 @@ final class RoomBookingLifecycleTest extends ControllerRouteTestCase
         $this->assertResponseIsSuccessful();
         self::assertCount(1, $this->response()['requests']);
 
+        $this->client->request('GET', '/api/admin/room-requests/'.$reservation->getId());
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains([
+            'id' => $reservation->getId(),
+            'campaignId' => null,
+            'association' => ['nom' => 'Club de lecture'],
+            'salle' => ['nom' => 'Salle des fêtes'],
+        ]);
+
         $this->requestJson('POST', '/api/admin/room-requests/'.$reservation->getId().'/accept');
         $this->assertResponseIsSuccessful();
         $this->assertJsonContains(['status' => 'accepted']);
+    }
+
+    public function testRefusingOneOffRequestRequiresMessageForAssociation(): void
+    {
+        $reservation = $this->createReservation(null, 'En attente de validation par la mairie');
+        $this->authenticate($this->agent);
+
+        $this->requestJson('POST', '/api/admin/room-requests/'.$reservation->getId().'/refuse', ['reason' => '  ']);
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->requestJson('POST', '/api/admin/room-requests/'.$reservation->getId().'/refuse', [
+            'reason' => 'La salle est indisponible à cette date.',
+        ]);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains([
+            'status' => 'refused',
+            'decisionComment' => 'La salle est indisponible à cette date.',
+        ]);
     }
 
     public function testAssociationSeesItsCampaignRequests(): void

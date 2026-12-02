@@ -169,35 +169,6 @@ export async function getExternalEvent(id: number): Promise<ExternalEvent> {
   return data as ExternalEvent;
 }
 
-export async function updateExternalEventStatus(
-  id: number,
-  status: 'VALIDATED',
-): Promise<ExternalEvent> {
-  if (!readSession()) {
-    redirectToAdminLogin();
-  }
-
-  const response = await apiFetch(`/api/events/external/${id}/status`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ status }),
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new ApiError(
-      typeof data?.message === 'string' ? data.message : 'Impossible de valider l’événement.',
-      response.status,
-    );
-  }
-
-  return data as ExternalEvent;
-}
-
 export async function downloadExternalEventFile(fileId: number, originalName: string): Promise<void> {
   if (!readSession()) {
     redirectToAdminLogin();

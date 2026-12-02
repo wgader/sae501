@@ -1,4 +1,5 @@
 import type { AssociationStatus, GrantBudgetLine, GrantDraft, GrantDraftInput, GrantStatus } from '@/lib/api';
+import { mapRequestStatus, requestStatusToAssociationStatus, REQUEST_STATUS_LABELS } from '@/lib/requestStatus';
 
 export type GrantFormState = {
   typeSubvention: 'Fonctionnement' | 'Projet';
@@ -126,17 +127,11 @@ export function formatGrantAmount(value: string): string {
 
 /** Pastille de statut d'un dossier transmis, sur les couleurs déjà utilisées pour les autres demandes. */
 export function grantStatusBadge(status: GrantStatus): { code: AssociationStatus; label: string } {
-  switch (status) {
-    case 'Validée':
-      return { code: 'VALIDATED', label: 'Validée' };
-    case 'Refusée':
-      return { code: 'REFUSED', label: 'Refusée' };
-    case 'Complément requis':
-    case 'Clôturée':
-      return { code: 'SUSPENDED', label: status };
-    default:
-      return { code: 'PENDING_VALIDATION', label: 'En attente' };
-  }
+  const requestStatus = mapRequestStatus(status);
+  return {
+    code: requestStatusToAssociationStatus(requestStatus),
+    label: REQUEST_STATUS_LABELS[requestStatus],
+  };
 }
 
 export function formatGrantDate(value: string | null): string | null {

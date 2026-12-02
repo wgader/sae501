@@ -1,12 +1,12 @@
-'use client';
+ 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import SlotPicker from '@/components/booking/SlotPicker';
 import { fieldControlVariants, fieldHintVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
+import RequestSuccessModal from '@/components/ui/RequestSuccessModal';
 import { IconAccessible, IconArrowLeft, IconLocation, IconMembres, IconSalle } from '@/components/ui/icons';
 import { useRoomOccupancy } from '@/hooks/useRoomOccupancy';
 import { ApiError, createRoomReservation, getMediaUrl } from '@/lib/api';
@@ -105,30 +105,23 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
 
   if (isCreated && isSlotComplete(slot)) {
     return (
-      <Notice
-        tone="success"
+      <RequestSuccessModal
+        isOpen={isCreated}
+        onClose={onBack}
         title="Créneau réservé, en attente de confirmation"
-        action={
-          <div className="flex flex-wrap gap-3">
-            <Link href="/historique" className="text-meta font-bold uppercase tracking-label text-primary hover:underline">
-              Voir mes démarches
-            </Link>
-            <button type="button" onClick={onBack} className="cursor-pointer text-meta font-bold uppercase tracking-label text-ink hover:underline">
-              Faire une autre demande
-            </button>
-          </div>
-        }
-      >
-        {room.nom}, {slot.startDay === slot.endDay ? `le ${formatLongDay(slot.startDay)}` : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`}, de{' '}
-        {formatTime(slot.startTime)} à {formatTime(slot.endTime)}. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie. Un accusé de
-        réception vous a été envoyé par e-mail.
-      </Notice>
+        description={`La réservation de ${room.nom}, ${
+          slot.startDay === slot.endDay
+            ? `le ${formatLongDay(slot.startDay)}`
+            : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
+        }, de ${formatTime(slot.startTime)} à ${formatTime(slot.endTime)} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
+        followHref="/historique"
+      />
     );
   }
 
   return (
     <form method="post" onSubmit={submit} className="space-y-8">
-      <header>
+      <header className="space-y-4">
         <button
           type="button"
           onClick={onBack}
@@ -137,67 +130,75 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
           <IconArrowLeft />
           Toutes les salles
         </button>
-        <h1 className="mt-4 text-3xl font-black tracking-display text-ink sm:text-4xl">{room.nom}</h1>
-        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-body-sm text-muted">
-          <li className="flex items-center gap-1.5">
-            <IconLocation className="h-4 w-4 shrink-0 text-primary" />
-            {room.adresse}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <IconMembres className="h-4 w-4 shrink-0 text-primary" />
-            {room.capaciteMax} personnes
-          </li>
-          {room.accesPmr && (
-            <li className="flex items-center gap-1.5">
-              <IconAccessible className="h-4 w-4 shrink-0 text-primary" />
-              Accès PMR
-            </li>
-          )}
-        </ul>
+        <div>
+          <p className="text-meta font-bold uppercase tracking-label text-primary">Réservation ponctuelle</p>
+          <h1 className="mt-1 text-3xl font-black tracking-display text-ink sm:text-4xl">Réserver une salle</h1>
+        </div>
       </header>
 
-      <div className="relative h-56 overflow-hidden rounded-card bg-paper sm:h-72">
-        {imageUrl ? (
-          <Image src={imageUrl} alt={room.nom} fill unoptimized sizes="(max-width: 1024px) 100vw, 80vw" className="object-cover" />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted/40">
-            <IconSalle className="h-16 w-16" />
-          </div>
-        )}
-      </div>
-
-      {room.description && <p className="max-w-3xl text-body text-ink">{room.description}</p>}
-
-      <div className="grid items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-8">
-          <section aria-labelledby="room-slot-title" className="rounded-card border border-line bg-white p-5 sm:p-6">
-            <h2 id="room-slot-title" className="text-lg font-black text-ink">
-              Vos dates et horaires
-            </h2>
-            <p role="status" className="mt-1 mb-5 text-body-sm text-muted">
-              {occupancy.loading ? 'Vérification des disponibilités…' : 'Touchez un jour, puis un second pour réserver plusieurs jours.'}
-            </p>
-            {occupancy.failed ? (
-              <Notice
-                tone="danger"
-                title="Disponibilités indisponibles"
-                action={
-                  <Button variant="secondary" size="sm" onClick={occupancy.refresh}>
-                    Réessayer
-                  </Button>
-                }
-              >
-                Impossible de charger le calendrier de cette salle.
-              </Notice>
-            ) : (
-              <SlotPicker slot={slot} context={context} onChange={setRawSlot} />
-            )}
-          </section>
+      <div className="grid items-start gap-8 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
+          <article className="overflow-hidden rounded-card border border-line bg-white shadow-card">
+            <div className="relative h-56 bg-paper sm:h-72">
+              {imageUrl ? (
+                <Image
+                  src={imageUrl}
+                  alt={room.nom}
+                  fill
+                  unoptimized
+                  sizes="(max-width: 1024px) 100vw, 60vw"
+                  className="object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-muted/40">
+                  <IconSalle className="h-16 w-16" />
+                </div>
+              )}
+            </div>
+            <div className="space-y-4 p-5 sm:p-6">
+              <p className="text-meta font-bold uppercase tracking-label text-primary">
+                {room.typologieLabel || room.typologie || 'Salle municipale'}
+              </p>
+              <h2 className="text-2xl font-black tracking-display text-ink">{room.nom}</h2>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-body-sm text-muted">
+                <li className="flex items-center gap-1.5">
+                  <IconLocation className="h-4 w-4 shrink-0 text-primary" />
+                  {room.adresse}
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <IconMembres className="h-4 w-4 shrink-0 text-primary" />
+                  {room.capaciteMax} personnes
+                </li>
+                {room.accesPmr && (
+                  <li className="flex items-center gap-1.5">
+                    <IconAccessible className="h-4 w-4 shrink-0 text-primary" />
+                    Accès PMR
+                  </li>
+                )}
+              </ul>
+              {room.description && <p className="text-body-sm leading-relaxed text-ink">{room.description}</p>}
+              {room.equipementsInclus.length > 0 && (
+                <div>
+                  <h3 className="text-label font-bold uppercase tracking-label text-muted">Équipements inclus</h3>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {room.equipementsInclus.map((equipment) => (
+                      <li key={equipment} className="rounded-pill bg-paper px-3 py-1 text-meta font-semibold text-ink">
+                        {equipment}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </article>
 
           <section aria-labelledby="room-event-title" className="space-y-5 rounded-card border border-line bg-white p-5 sm:p-6">
-            <h2 id="room-event-title" className="text-lg font-black text-ink">
-              Votre événement
-            </h2>
+            <div>
+              <h2 id="room-event-title" className="text-lg font-black text-ink">
+                Votre événement
+              </h2>
+              <p className="mt-1 text-body-sm text-muted">Complétez les informations nécessaires à votre demande.</p>
+            </div>
             <div>
               <label htmlFor={motifId} className={fieldLabelVariants()}>
                 Motif de l’événement *
@@ -249,41 +250,75 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
           </section>
         </div>
 
-        <aside aria-label="Récapitulatif" className="space-y-4 rounded-card border border-line bg-white p-5 shadow-card sm:p-6 lg:sticky lg:top-6 lg:col-span-4">
-          <h2 className="text-lg font-black text-ink">Récapitulatif</h2>
-          {isSlotComplete(slot) ? (
-            <dl className="space-y-3 border-t border-line pt-4 text-body-sm">
-              <div>
-                <dt className="text-label font-bold uppercase tracking-label text-muted">{slot.startDay === slot.endDay ? 'Date' : 'Du'}</dt>
-                <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                  {formatLongDay(slot.startDay)} à {formatTime(slot.startTime)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-label font-bold uppercase tracking-label text-muted">{slot.startDay === slot.endDay ? 'Fin' : 'Au'}</dt>
-                <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                  {slot.startDay === slot.endDay ? formatTime(slot.endTime) : `${formatLongDay(slot.endDay)} à ${formatTime(slot.endTime)}`}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-label font-bold uppercase tracking-label text-muted">Durée</dt>
-                <dd className="mt-0.5 font-bold text-ink">{formatDuration(slot)}</dd>
-              </div>
-            </dl>
-          ) : (
-            <p className="border-t border-line pt-4 text-body-sm text-muted">Aucun créneau sélectionné pour le moment.</p>
-          )}
+        <aside aria-label="Choix et récapitulatif du créneau" className="space-y-6 xl:sticky xl:top-6 xl:col-span-5">
+          <section aria-labelledby="room-slot-title" className="rounded-card border border-line bg-white p-5 shadow-card sm:p-6">
+            <h2 id="room-slot-title" className="text-lg font-black text-ink">
+              Choisissez votre créneau
+            </h2>
+            <p role="status" className="mt-1 mb-5 text-body-sm text-muted">
+              {occupancy.loading ? 'Vérification des disponibilités…' : 'Sélectionnez les dates et horaires souhaités.'}
+            </p>
+            {occupancy.failed ? (
+              <Notice
+                tone="danger"
+                title="Disponibilités indisponibles"
+                action={
+                  <Button variant="secondary" size="sm" onClick={occupancy.refresh}>
+                    Réessayer
+                  </Button>
+                }
+              >
+                Impossible de charger le calendrier de cette salle.
+              </Notice>
+            ) : (
+              <SlotPicker slot={slot} context={context} onChange={setRawSlot} singleMonth />
+            )}
+          </section>
 
-          {error && (
-            <Notice tone="danger" title={isConflict ? 'Ce créneau n’est plus libre' : undefined}>
-              {error}
-            </Notice>
-          )}
+          <section aria-labelledby="room-summary-title" className="space-y-4 rounded-card border border-line bg-white p-5 shadow-card sm:p-6">
+            <h2 id="room-summary-title" className="text-lg font-black text-ink">
+              Récapitulatif
+            </h2>
+            {isSlotComplete(slot) ? (
+              <dl className="space-y-3 border-t border-line pt-4 text-body-sm">
+                <div>
+                  <dt className="text-label font-bold uppercase tracking-label text-muted">
+                    {slot.startDay === slot.endDay ? 'Date' : 'Du'}
+                  </dt>
+                  <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
+                    {formatLongDay(slot.startDay)} à {formatTime(slot.startTime)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-label font-bold uppercase tracking-label text-muted">
+                    {slot.startDay === slot.endDay ? 'Fin' : 'Au'}
+                  </dt>
+                  <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
+                    {slot.startDay === slot.endDay
+                      ? formatTime(slot.endTime)
+                      : `${formatLongDay(slot.endDay)} à ${formatTime(slot.endTime)}`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-label font-bold uppercase tracking-label text-muted">Durée</dt>
+                  <dd className="mt-0.5 font-bold text-ink">{formatDuration(slot)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="border-t border-line pt-4 text-body-sm text-muted">Aucun créneau sélectionné pour le moment.</p>
+            )}
 
-          <Button type="submit" disabled={!canSubmit} className="w-full">
-            {isSubmitting ? 'Enregistrement…' : 'Réserver ce créneau'}
-          </Button>
-          {missingStep && <p className="text-center text-meta text-muted">{missingStep}</p>}
+            {error && (
+              <Notice tone="danger" title={isConflict ? 'Ce créneau n’est plus libre' : undefined}>
+                {error}
+              </Notice>
+            )}
+
+            <Button type="submit" disabled={!canSubmit} className="w-full">
+              {isSubmitting ? 'Enregistrement…' : 'Confirmer la demande'}
+            </Button>
+            {missingStep && <p className="text-center text-meta text-muted">{missingStep}</p>}
+          </section>
         </aside>
       </div>
     </form>

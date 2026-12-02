@@ -52,4 +52,40 @@ final class EquipmentReservationAdministrationControllerTest extends ControllerR
             'lignes' => [['designation' => 'Barnum', 'imagePath' => '/uploads/materiel/barnum.webp', 'quantite' => 4]],
         ]]]);
     }
+
+    public function testRefusalRequiresAnAssociationMessageAndStoresItAsPublicObservation(): void
+    {
+        $this->authenticateAsAdmin();
+        $association = (new Association())->setNom('Foot Club Nord')->setStatut('VALIDATED');
+        $equipment = (new Materiel())->setDesignation('Barnum')->setCategorie('Événementiel')->setStockTotal(10);
+        $reservation = (new ReservationMateriel())
+            ->setAssociation($association)
+            ->setMotifEvenement('Tournoi des jeunes')
+            ->setDateRetrait(new \DateTimeImmutable('+10 days 09:00'))
+            ->setDateRestitution(new \DateTimeImmutable('+11 days 18:00'))
+            ->setStatut('En attente')
+            ->setNoteInterne('Ancienne note interne');
+        $reservation->addLigne((new ReservationMaterielLigne())->setMateriel($equipment)->setQuantite(4));
+        foreach ([$association, $equipment, $reservation] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+
+        $this->requestJson('PATCH', '/api/admin/equipment/reservations/'.$reservation->getId().'/status', [
+            'status' => 'Refusée',
+            'message' => '   ',
+        ]);
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->requestJson('PATCH', '/api/admin/equipment/reservations/'.$reservation->getId().'/status', [
+            'status' => 'Refusée',
+            'message' => 'La salle de stockage est indisponible.',
+        ]);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains([
+            'statut' => 'Refusée',
+            'observations' => 'La salle de stockage est indisponible.',
+            'noteInterne' => 'Ancienne note interne',
+        ]);
+    }
 }

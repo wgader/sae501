@@ -8,13 +8,13 @@ const room = (id: number, nom: string, capaciteMax: number, accesPmr: boolean) =
     adresse: '1 rue de la Mairie',
     capaciteMax,
     accesPmr,
-    equipementsInclus: [],
+    equipementsInclus: id === 1 ? ['cuisine', 'videoprojecteur'] : [],
     horairesOuverture: { debut: '08:00', fin: '23:00' },
     isActive: true,
 });
 
 const ROOMS = [
-    room(1, 'Salle libre accessible', 80, true),
+    room(1, 'Salle libre accessible', 40, true),
     room(2, 'Salle déjà réservée', 80, true),
     room(3, 'Salle libre sans accès', 80, false),
     room(4, 'Petite salle libre', 10, true),
@@ -86,7 +86,10 @@ async function mockApi(page: Page, campaignOpen: boolean) {
         const availability = url.pathname.match(/^\/api\/rooms\/(\d+)\/availability$/);
         if (availability) {
             availabilityCalls.push(url.search);
-            const occupied = availability[1] === '2'
+            const startDay = url.searchParams.get('start')?.slice(0, 10) ?? '';
+            const endDay = url.searchParams.get('end')?.slice(0, 10) ?? '';
+            const includesFullDay = startDay <= FULL_DAY && endDay >= FULL_DAY;
+            const occupied = availability[1] === '2' && includesFullDay
                 ? [{ id: 9, start: `${FULL_DAY}T08:00:00+00:00`, end: `${FULL_DAY}T23:00:00+00:00`, statut: 'Validée', isPreReserved: false, campaignId: null }]
                 : [];
             return json({ room: ROOMS[0], start: '', end: '', occupiedSlots: occupied });
@@ -100,26 +103,40 @@ async function mockApi(page: Page, campaignOpen: boolean) {
 
 test.describe('Choix d’une salle', () => {
     const dayButton = (page: Page, day: number) => page.getByRole('button', { name: new RegExp(` ${day} ${monthLabel}, `) });
+    const searchForDay = async (page: Page, day: number, attendees?: number) => {
+        await page.getByRole('button', { name: /Sélectionner un créneau/ }).click();
+        await page.getByRole('button', { name: 'Mois suivant' }).click();
+        await dayButton(page, day).first().click();
+        if (attendees !== undefined) {
+            await page.getByLabel('Nombre de personnes').fill(String(attendees));
+        }
+        await page.getByRole('button', { name: 'Valider le créneau' }).click();
+    };
 
-    test('En ponctuel, la recherche ne garde que les salles libres et assez grandes', async ({ page }) => {
+    test('La recherche préalable, les capacités et les équipements filtrent les résultats', async ({ page }) => {
         await mockApi(page, false);
         await page.goto('/salles');
-        await expect(page.getByText('4 salles', { exact: true })).toBeVisible();
+        await expect(page.getByText('Recherchez une salle disponible')).toBeVisible();
+        await expect(page.locator('article', { hasText: 'Salle libre accessible' })).toHaveCount(0);
 
-        await page.getByRole('button', { name: /Dates/ }).click();
-        await page.getByRole('button', { name: 'Mois suivant' }).click();
-        await dayButton(page, 15).first().click();
-        await page.getByLabel('Nombre de personnes').fill('30');
-        await page.getByRole('button', { name: 'Voir les salles libres' }).click();
+        await searchForDay(page, 10, 30);
 
-        await expect(page.getByText('2 salles libres')).toBeVisible();
-        await expect(page.getByText('Salle déjà réservée')).toHaveCount(0);
+        await expect(page.getByText('3 salles libres')).toBeVisible();
         await expect(page.getByText('Petite salle libre')).toHaveCount(0);
 
-        // Les filtres sont dans la barre latérale et s’appliquent tout de suite.
-        await page.getByLabel('Accès PMR uniquement').check();
-
+        await page.getByRole('button', { name: /Filtrer les salles/ }).click();
+        await page.getByLabel('Moins de 50').check();
+        await page.getByRole('button', { name: /Voir \d+ espaces?/ }).click();
         await expect(page.getByText('1 salle libre')).toBeVisible();
+        await expect(page.getByText('Salle libre sans accès')).toHaveCount(0);
+
+        await page.getByRole('button', { name: /Filtrer les salles/ }).click();
+        await page.getByLabel('Toutes les capacités').check();
+        await page.getByLabel('Accessible aux personnes handicapées').check();
+        await page.getByLabel('Cuisine').check();
+        await page.getByRole('button', { name: /Voir \d+ espaces?/ }).click();
+        await expect(page.getByText('1 salle libre')).toBeVisible();
+        await expect(page.getByText('Salle libre sans accès')).toHaveCount(0);
     });
 
     test('Pendant une campagne ouverte, seuls ses jours sont fermés au ponctuel', async ({ page }) => {
@@ -131,7 +148,8 @@ test.describe('Choix d’une salle', () => {
         await page.goto('/salles');
 
         await expect(page.getByText('Une campagne est ouverte')).toBeVisible();
-        await page.getByRole('button', { name: /Dates/ }).click();
+        await expect(page.getByText('Recherchez une salle disponible')).toBeVisible();
+        await page.getByRole('button', { name: /Sélectionner un créneau/ }).click();
         await page.getByRole('button', { name: 'Mois suivant' }).click();
         await expect(dayButton(page, 22).first()).toBeDisabled();
         await expect(dayButton(page, 10).first()).toBeEnabled();
@@ -140,9 +158,9 @@ test.describe('Choix d’une salle', () => {
     test('Le calendrier barre les jours complets et limite la durée', async ({ page }) => {
         await mockApi(page, false);
         await page.goto('/salles');
-        await page.locator('article', { hasText: 'Salle déjà réservée' }).getByRole('button', { name: 'Choisir cette salle' }).click();
-        await expect(page.getByText('Touchez un jour')).toBeVisible();
-        await page.getByRole('button', { name: 'Mois suivant' }).click();
+        await searchForDay(page, 10);
+        await page.locator('article', { hasText: 'Salle déjà réservée' }).getByRole('button', { name: /Réserver|Choisir cette salle/ }).click();
+        await expect(page.getByRole('heading', { name: 'Choisissez votre créneau' })).toBeVisible();
 
         await expect(dayButton(page, 15)).toBeDisabled();
 

@@ -4,9 +4,7 @@ import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import { IconClock, IconLocation, IconMembres } from '@/components/ui/icons';
-import CampaignRequestStatusBadge, {
-  ASSOCIATION_REQUEST_STATUS_LABELS,
-} from '@/components/admin/campaign/CampaignRequestStatusBadge';
+import CampaignRequestStatusBadge from '@/components/admin/campaign/CampaignRequestStatusBadge';
 import { cancelAssociationRequest } from '@/lib/api';
 import { formatDayLabel, formatSlotTime, slotDate } from '@/lib/campaignDates';
 import type { CampaignRequest } from '@/lib/api/types';
@@ -67,7 +65,7 @@ export default function MyCampaignRequests({ requests, editable, onChanged }: My
                       {request.motifEvenement}
                     </h3>
                   </div>
-                  <CampaignRequestStatusBadge status={request.status} labels={ASSOCIATION_REQUEST_STATUS_LABELS} />
+                  <CampaignRequestStatusBadge status={request.status} />
                 </header>
 
                 <ul className="grid gap-2 text-body-sm text-ink sm:grid-cols-3">

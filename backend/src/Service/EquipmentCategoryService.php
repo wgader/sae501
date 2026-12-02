@@ -9,6 +9,7 @@ use App\Exception\EquipmentCategoryInUseException;
 use App\Exception\SettingsValidationException;
 use App\Repository\EquipmentCategoryRepository;
 use App\Repository\MaterielRepository;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\String\Slugger\SluggerInterface;
 
@@ -35,6 +36,7 @@ class EquipmentCategoryService
         private readonly EquipmentCategoryRepository $repository,
         private readonly MaterielRepository $materielRepository,
         private readonly EntityManagerInterface $entityManager,
+        private readonly Connection $connection,
         private readonly SluggerInterface $slugger,
     ) {
     }
@@ -56,9 +58,13 @@ class EquipmentCategoryService
             $defaults[$code] ??= mb_convert_case(str_replace('-', ' ', $code), MB_CASE_TITLE);
         }
         foreach ($defaults as $code => $label) {
-            $this->entityManager->persist(new EquipmentCategory($code, $label));
+            // Plusieurs appels (GET catalogue et ajout depuis les réglages) peuvent initialiser
+            // le catalogue simultanément. INSERT IGNORE rend cette opération idempotente.
+            $this->connection->executeStatement(
+                'INSERT IGNORE INTO equipment_category (code, label) VALUES (?, ?)',
+                [$code, $label],
+            );
         }
-        $this->entityManager->flush();
 
         return $this->repository->findAllOrdered();
     }

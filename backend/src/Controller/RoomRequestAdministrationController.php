@@ -45,12 +45,19 @@ final class RoomRequestAdministrationController extends AbstractController
         ]);
     }
 
+    #[Route('/{id<\d+>}', name: 'admin_room_request_detail', methods: ['GET'])]
+    public function detail(int $id): JsonResponse
+    {
+        return $this->json(CampaignRequestService::serialize($this->findOneOff($id)));
+    }
+
     #[Route('/{id<\d+>}/accept', name: 'admin_room_request_accept', methods: ['POST'])]
-    public function accept(int $id): JsonResponse
+    public function accept(int $id, Request $request): JsonResponse
     {
         $reservation = $this->findOneOff($id);
+        $message = $this->message($request);
 
-        return $this->handle(fn (): array => CampaignRequestService::serialize($this->requestService->accept($reservation, $this->agent())));
+        return $this->handle(fn (): array => CampaignRequestService::serialize($this->requestService->accept($reservation, $this->agent(), $message)));
     }
 
     #[Route('/{id<\d+>}/refuse', name: 'admin_room_request_refuse', methods: ['POST'])]
@@ -59,7 +66,13 @@ final class RoomRequestAdministrationController extends AbstractController
         $reservation = $this->findOneOff($id);
         $reason = $this->reason($request);
 
-        return $this->handle(fn (): array => CampaignRequestService::serialize($this->requestService->refuse($reservation, $this->agent(), $reason)));
+        return $this->handle(function () use ($reservation, $reason): array {
+            if (null === $reason || '' === trim($reason)) {
+                throw new \InvalidArgumentException('Un message à l’association est obligatoire en cas de refus.');
+            }
+
+            return CampaignRequestService::serialize($this->requestService->refuse($reservation, $this->agent(), $reason));
+        });
     }
 
     #[Route('/{id<\d+>}/cancel', name: 'admin_room_request_cancel', methods: ['POST'])]
@@ -95,6 +108,14 @@ final class RoomRequestAdministrationController extends AbstractController
         $reason = \is_array($payload) ? ($payload['reason'] ?? null) : null;
 
         return \is_string($reason) ? $reason : null;
+    }
+
+    private function message(Request $request): ?string
+    {
+        $payload = json_decode($request->getContent() ?: '{}', true);
+        $message = \is_array($payload) ? ($payload['message'] ?? null) : null;
+
+        return \is_string($message) ? $message : null;
     }
 
     private function findOneOff(int $id): ReservationSalle
