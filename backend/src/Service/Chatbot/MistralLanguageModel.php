@@ -53,7 +53,7 @@ final class MistralLanguageModel implements LanguageModel
                     'messages' => $messages,
                     'response_format' => ['type' => 'json_object'],
                     'temperature' => 0.2,
-                    'max_tokens' => 400,
+                    'max_tokens' => 700,
                 ],
                 'timeout' => 8,
                 'max_duration' => 12,

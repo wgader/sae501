@@ -154,17 +154,17 @@ export default function FeoWidget() {
         onClick={() => (isOpen ? close() : setIsOpen(true))}
         aria-expanded={isOpen}
         aria-label={isOpen ? 'Fermer l’assistant Féo' : 'Ouvrir l’assistant Féo'}
+        title={isOpen ? 'Fermer' : 'Une question ? Demandez à Féo'}
         className={cn(
-          'group fixed bottom-5 right-5 z-40 flex cursor-pointer items-center gap-2 rounded-pill bg-white p-1.5 shadow-panel ring-1 ring-line transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-          isOpen && 'max-sm:hidden',
+          'group fixed bottom-5 right-5 z-40 flex h-16 w-16 cursor-pointer items-center justify-center rounded-pill shadow-panel ring-1 transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+          isOpen ? 'bg-primary text-white ring-primary max-sm:hidden' : 'bg-white ring-line',
         )}
       >
-        <span className="flex h-12 w-12 items-center justify-center rounded-pill bg-primary-soft">
-          <FeoAvatar className="h-11 w-11 transition-transform group-hover:rotate-6" />
-        </span>
-        <span className="hidden pr-3 text-sm font-bold text-ink sm:inline">
-          {isOpen ? 'Fermer' : 'Une question ? Féo'}
-        </span>
+        {isOpen ? (
+          <IconClose className="h-6 w-6" />
+        ) : (
+          <FeoAvatar className="h-13 w-13 transition-transform group-hover:rotate-6" />
+        )}
       </button>
     </div>
   );

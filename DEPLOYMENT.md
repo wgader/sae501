@@ -496,10 +496,12 @@ Pour désactiver : retirer les deux lignes et redéployer.
 ## 8 quater. Assistant Féo (Mistral)
 
 1. Créer une clé sur la console Mistral, de préférence une clé par environnement, avec une limite
-   de dépense.
+   de dépense. Le compte doit avoir une offre active (Billing) : sinon l’API répond 402
+   (`billing_no_api_budget_configured`) et Féo reste en mode simplifié.
 2. L’ajouter dans le `.env` de l’environnement sur le serveur : `MISTRAL_API_KEY=<clé>`. Le modèle
    se change avec `MISTRAL_MODEL` (par défaut `mistral-small-latest`).
-3. Redéployer. Sans clé, ou si Mistral ne répond pas, Féo bascule seul en mode simplifié : il
+3. Redéployer (relancer le workflow CD) : une variable ajoutée au `.env` n’est lue qu’à la
+   recréation des conteneurs. Sans clé, ou si Mistral ne répond pas, Féo bascule seul en mode simplifié : il
    reconnaît les démarches courantes par mots-clés et renvoie sinon vers le contact de la mairie.
    Une panne est journalisée (`Assistant : appel au modèle impossible`) et l’API n’est plus
    sollicitée pendant une minute.
