@@ -40,8 +40,29 @@ export function useVault(): UseVaultReturn {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let active = true;
+    getVaultDocuments()
+      .then((data) => {
+        if (active) {
+          setDocuments(data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Une erreur est survenue.');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const upload = useCallback(async (input: VaultUploadInput) => {
     const doc = await uploadVaultDocument(input);

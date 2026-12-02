@@ -1,4 +1,4 @@
-import { accountRequest, apiFetch, ApiError } from './client';
+import { accountRequest, apiFetch, ApiError, downloadPrivateDocument, requestBlob } from './client';
 
 export type VaultDocumentType = 'ASSURANCE' | 'STATUTS' | 'RECEPISSE' | 'RIB' | 'AUTRE';
 export type VaultDocumentStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
@@ -114,9 +114,10 @@ export async function deleteVaultDocument(id: number): Promise<void> {
   }
 }
 
-export function downloadVaultDocument(id: number, originalName?: string | null): void {
-  const anchor = document.createElement('a');
-  anchor.href = `/api/associations/me/vault/${id}/download`;
-  anchor.download = originalName ?? 'document';
-  anchor.click();
+export function fetchVaultDocumentBlob(id: number): Promise<Blob> {
+  return requestBlob(`/api/associations/me/vault/${id}/download`);
+}
+
+export function downloadVaultDocument(id: number, originalName?: string | null): Promise<void> {
+  return downloadPrivateDocument(`/api/associations/me/vault/${id}/download`, originalName ?? 'document');
 }

@@ -11,6 +11,8 @@ export const buttonVariants = cva(
           "bg-primary text-white shadow-xs transition-colors hover:bg-primary-hover active:bg-primary-hover",
         secondary:
           "border border-line bg-white text-ink shadow-xs hover:bg-paper active:bg-line",
+        outline:
+          "border border-primary/40 bg-white text-primary shadow-xs hover:border-primary hover:bg-primary-soft/40 active:bg-primary-soft/60",
         danger:
           "border border-danger bg-white text-danger shadow-xs hover:bg-danger hover:text-white active:opacity-95",
         ghost: "bg-transparent text-ink hover:bg-paper active:bg-line",
