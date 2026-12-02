@@ -13,6 +13,14 @@ export class ApiError extends Error {
   }
 }
 
+/** Erreurs de validation (422) renvoyées par le serveur : un message par champ. */
+export function apiFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError) || error.status !== 422) return {};
+  const errors = (error.data as { errors?: unknown } | undefined)?.errors;
+  if (!errors || typeof errors !== 'object') return {};
+  return Object.fromEntries(Object.entries(errors).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
 export function redirectToAdminLogin(): never {
   clearSessions();
   window.location.replace('/admin');

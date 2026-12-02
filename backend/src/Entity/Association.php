@@ -32,6 +32,17 @@ class Association
         'SUSPENDED',
     ];
 
+    /** Catégories d’activité proposées à l’association et à la mairie. */
+    public const CATEGORIES = [
+        'Sport',
+        'Loisirs',
+        'Culture & patrimoine',
+        'Solidarité',
+        'Cadre de vie',
+        'Éducation & jeunesse',
+        'Autre',
+    ];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -47,6 +58,11 @@ class Association
     #[ORM\Column(nullable: true)]
     #[Assert\Positive(message: 'Le nombre de membres doit être positif.')]
     private ?int $nombreMembres = null;
+
+    /** Catégorie d’activité, choisie dans CATEGORIES ; facultative. */
+    #[ORM\Column(length: 50, nullable: true)]
+    #[Assert\Choice(choices: self::CATEGORIES, message: 'Choisissez une catégorie de la liste.')]
+    private ?string $categorie = null;
 
     /** Photo de profil de l’association (chemin public sous /uploads/associations/). */
     #[ORM\Column(length: 255, nullable: true)]
@@ -129,6 +145,18 @@ class Association
     public function setNombreMembres(?int $v): static
     {
         $this->nombreMembres = $v;
+
+        return $this;
+    }
+
+    public function getCategorie(): ?string
+    {
+        return $this->categorie;
+    }
+
+    public function setCategorie(?string $categorie): static
+    {
+        $this->categorie = $categorie;
 
         return $this;
     }

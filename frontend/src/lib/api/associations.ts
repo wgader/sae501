@@ -25,6 +25,21 @@ export function getAssociation(id: number): Promise<Association> {
   return request<Association>(`/api/admin/associations/${id}`);
 }
 
+export interface AssociationIdentityInput {
+  nom: string;
+  nombreMembres: number | null;
+  categorie: string | null;
+  contact?: { prenom: string; nom: string; email: string; telephone: string | null };
+}
+
+/** La mairie corrige l'identité d'une association et les coordonnées de son contact. */
+export function updateAssociationIdentity(id: number, input: AssociationIdentityInput): Promise<Association> {
+  return request<Association>(`/api/admin/associations/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
 export function updateAssociationStatus(
   id: number,
   status: AssociationStatus,

@@ -215,6 +215,8 @@ export type AccountProfile = {
   nom: string | null;
   prenom: string | null;
   nomAssociation?: string | null;
+  nombreMembres?: number | null;
+  categorie?: string | null;
   /** Photo de profil de l'association (chemin public), ou null. */
   logoUrl?: string | null;
   typeCompte?: string | null;

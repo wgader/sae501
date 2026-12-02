@@ -29,6 +29,8 @@ interface AssociationContextValue {
   handleToggleModule: (module: AssociationModule, enabled: boolean) => Promise<void>;
   handleSuspend: () => Promise<void>;
   handleDelete: () => Promise<void>;
+  /** Remplace la fiche affichée après une modification réussie. */
+  replaceAssociation: (updated: Association) => void;
   setFeedback: (msg: string) => void;
   setError: (msg: string) => void;
 }
@@ -128,6 +130,7 @@ export function AssociationProvider({ children }: { children: ReactNode }) {
         handleToggleModule,
         handleSuspend,
         handleDelete,
+        replaceAssociation: setAssociation,
         setFeedback,
         setError,
       }}
