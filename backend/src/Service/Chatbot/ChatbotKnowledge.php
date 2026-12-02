@@ -19,6 +19,13 @@ final class ChatbotKnowledge
         ChatbotAction::Register,
     ];
 
+    /** Questions sur les demandes de l'association elle-même (« qu'ai-je déposé ? »). */
+    private const OWN_REQUESTS_KEYWORDS = [
+        'mes demandes', 'mes dossiers', 'mes reservations', 'nos demandes', 'nos dossiers', 'nos reservations',
+        'j ai depose', 'ai je depose', 'on a depose', 'avons depose', 'j ai demande', 'deja depose',
+        'deja demande', 'mes subventions', 'mes prets', 'en cours pour nous', 'depose cette annee',
+    ];
+
     /**
      * Mots-clés (sans accents, en minuscules) de chaque démarche, du plus spécifique au plus général.
      *
@@ -63,15 +70,35 @@ final class ChatbotKnowledge
     {
         $text = self::normalize($question);
         foreach (self::KEYWORDS as $action => $keywords) {
-            foreach ($keywords as $keyword) {
-                // Mot entier, au singulier ou au pluriel : « table » ne reconnaît pas « tableau ».
-                if (1 === preg_match('/(?<![a-z0-9])'.preg_quote($keyword, '/').'s?(?![a-z0-9])/', $text)) {
-                    return ChatbotAction::from($action);
-                }
+            if (self::containsAny($text, $keywords)) {
+                return ChatbotAction::from($action);
             }
         }
 
         return null;
+    }
+
+    public function isAboutOwnRequests(string $question): bool
+    {
+        return self::containsAny(self::normalize($question), self::OWN_REQUESTS_KEYWORDS);
+    }
+
+    /** Fonctionnement détaillé de la plateforme, pour le message système du modèle. */
+    public function platformDetails(): string
+    {
+        return <<<'TEXT'
+            - Compte : un seul compte par association, créé par le président ou un membre du bureau. L’adresse e-mail est vérifiée, puis la mairie valide l’inscription ; un e-mail permet alors de choisir le mot de passe. La mairie peut suspendre un compte. Les agents de la mairie ont un espace séparé.
+            - Modules : subventions, matériel, salles et évènements. La mairie peut ouvrir ou fermer chaque module pour une association ; un module fermé n’apparaît pas dans son espace.
+            - Profil : nom, catégorie, nombre d’adhérents (100 000 au plus), coordonnées et photo de l’association, modifiables par l’association et par la mairie.
+            - Statuts des demandes : « En attente de validation par la mairie » ou « En attente » (déposée, pas encore étudiée), « En cours de traitement », « Complément requis » (la mairie attend une pièce ou une précision : ouvrir la demande pour répondre), « Validée » (acceptée), « Refusée » (avec un motif), « Annulée », « Clôturée », « Matériel restitué ». Une notification et un e-mail signalent chaque changement.
+            - Subventions : deux types, fonctionnement de l’association ou projet précis. Le formulaire guide pas à pas (présentation, budget avec dépenses et recettes, montant demandé, RIB vérifié, justificatifs demandés par la mairie). Le brouillon est enregistré automatiquement et peut être repris plus tard ; une demande transmise ne se modifie plus, sauf complément demandé par la mairie.
+            - Matériel : catalogue par catégorie avec le stock disponible sur les dates choisies, quantité et durée de prêt parfois limitées par la mairie. Retrait et restitution aux horaires du service de prêt ; un bon de réservation PDF est disponible une fois la demande validée. Une demande peut être annulée tant qu’elle n’est pas retirée.
+            - Salles : réservation ponctuelle sur quelques jours (seules les salles libres sont proposées, le créneau est bloqué dès la demande, la mairie confirme) ; la carte des salles aide à choisir. Pour un créneau régulier toute la saison, il faut passer par la campagne annuelle.
+            - Campagne annuelle de créneaux : la mairie ouvre une période de dépôt des vœux. L’association saisit un ou plusieurs vœux (salle, jour, horaires, fréquence hebdomadaire ou autre, activité, public, effectif), vérifie le récapitulatif et transmet ; un e-mail confirme l’envoi. Après la clôture, la mairie arbitre : chaque vœu est attribué ou refusé avec un motif, et les créneaux attribués apparaissent dans l’historique. Les réservations ponctuelles restent possibles pendant la campagne, dans l’ordre d’arrivée.
+            - Évènements : déclaration d’une manifestation (nom, type, dates, lieu, contact le jour J) avec les pièces utiles (PDF ou image, 10 Mo par fichier). La mairie en prend connaissance.
+            - Historique : toutes les demandes de l’association, filtrables par type, statut et année, avec le détail, les dates clés, les pièces jointes et le motif de décision.
+            - Contact : formulaire de contact du site, ou coordonnées du service vie associative.
+            TEXT;
     }
 
     /** Description des démarches pour le message système du modèle. */
@@ -83,6 +110,22 @@ final class ChatbotKnowledge
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Mot entier, au singulier ou au pluriel : « table » ne reconnaît pas « tableau ».
+     *
+     * @param list<string> $keywords
+     */
+    private static function containsAny(string $normalizedText, array $keywords): bool
+    {
+        foreach ($keywords as $keyword) {
+            if (1 === preg_match('/(?<![a-z0-9])'.preg_quote($keyword, '/').'s?(?![a-z0-9])/', $normalizedText)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function normalize(string $text): string

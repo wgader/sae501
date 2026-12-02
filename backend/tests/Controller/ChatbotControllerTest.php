@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Entity\Association;
 use App\Entity\ChatbotUnresolvedQuestion;
+use App\Entity\DemandeSubvention;
 use App\Security\SessionCookie;
 use App\Service\Chatbot\LanguageModel;
 use App\Tests\Double\FakeLanguageModel;
@@ -74,17 +76,112 @@ final class ChatbotControllerTest extends ControllerRouteTestCase
         self::assertCount(4, $messages);
     }
 
-    public function testModelNeverSeesPersonalDataOfTheConnectedAccount(): void
+    private function grant(Association $association, string $title, string $status = 'En cours de traitement'): DemandeSubvention
+    {
+        $grant = new DemandeSubvention();
+        $grant->setAssociation($association);
+        $grant->setIntituleProjet($title);
+        $grant->setMontantDemande('1500.00');
+        $grant->setAnneeExercice((int) date('Y'));
+        $grant->setStatut($status);
+        $this->em->persist($grant);
+        $this->em->flush();
+
+        return $grant;
+    }
+
+    private function otherAssociation(): Association
+    {
+        $other = (new Association())->setNom('Club voisin')->setStatut('VALIDATED');
+        $this->em->persist($other);
+        $this->em->flush();
+
+        return $other;
+    }
+
+    public function testModelKnowsOnlyTheRequestsOfTheConnectedAssociation(): void
+    {
+        $model = $this->useModel(FakeLanguageModel::replying(['answer' => 'Vous avez une subvention en cours.', 'action' => 'historique', 'request' => null, 'resolved' => true]));
+        $member = $this->signInAssociationMember(['subventions']);
+        $this->grant($member->getAssociation(), 'Tournoi de printemps');
+        $this->grant($this->otherAssociation(), 'Projet secret du voisin');
+
+        $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Qu’est-ce que j’ai déposé cette année ?']);
+
+        $this->assertResponseIsSuccessful();
+        $prompt = $model->calls[0][0]['content'];
+        self::assertStringContainsString('Tournoi de printemps', $prompt);
+        self::assertStringContainsString('1 500,00 € demandés', $prompt);
+        self::assertStringNotContainsString('Projet secret du voisin', $prompt);
+        self::assertStringNotContainsString('Club voisin', $prompt);
+    }
+
+    public function testNoLinkToAnotherAssociationsRequest(): void
+    {
+        $this->signInAssociationMember(['subventions']);
+        $foreign = $this->grant($this->otherAssociation(), 'Projet secret du voisin');
+        $this->useModel(FakeLanguageModel::replying(['answer' => 'La voici.', 'action' => 'historique', 'request' => 'sub-'.$foreign->getId(), 'resolved' => true]));
+
+        $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Montre-moi la demande du voisin']);
+
+        $this->assertResponseIsSuccessful();
+        self::assertSame(['historique'], $this->actionIds());
+    }
+
+    public function testLinkToTheAssociationsOwnRequest(): void
+    {
+        $member = $this->signInAssociationMember(['subventions']);
+        $own = $this->grant($member->getAssociation(), 'Tournoi de printemps');
+        $this->useModel(FakeLanguageModel::replying(['answer' => 'La voici.', 'action' => 'historique', 'request' => 'sub-'.$own->getId(), 'resolved' => true]));
+
+        $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Où en est mon tournoi ?']);
+
+        $this->assertResponseIsSuccessful();
+        self::assertSame(['demande:sub-'.$own->getId(), 'historique'], $this->actionIds());
+        self::assertSame('/historique/demande?id=sub-'.$own->getId().'&type=subvention', $this->response()['actions'][0]['path']);
+    }
+
+    public function testOwnRequestsSummaryWorksWithoutTheModel(): void
+    {
+        $this->useModel(FakeLanguageModel::down());
+        $member = $this->signInAssociationMember(['subventions']);
+        $this->grant($member->getAssociation(), 'Tournoi de printemps');
+        $this->grant($member->getAssociation(), 'Fête du club', 'Validée');
+        $this->grant($this->otherAssociation(), 'Projet secret du voisin');
+
+        $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Quels sont les trucs que j’ai déposé cette année ?']);
+
+        $this->assertResponseIsSuccessful();
+        $answer = $this->response()['answer'];
+        self::assertStringContainsString(sprintf('En %s, votre association a transmis 2 demande(s) : 2 × subvention.', date('Y')), $answer);
+        self::assertStringContainsString('Tournoi de printemps', $answer);
+        self::assertStringNotContainsString('voisin', $answer);
+        $this->assertJsonContains(['degraded' => true, 'actions' => [['id' => 'historique']]]);
+    }
+
+    public function testVisitorAskingForTheirRequestsIsAskedToLogIn(): void
+    {
+        $this->useModel(FakeLanguageModel::down());
+
+        $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Où en sont mes demandes ?']);
+
+        $this->assertResponseIsSuccessful();
+        self::assertSame(['connexion', 'inscription'], $this->actionIds());
+    }
+
+    public function testModelNeverSeesTheMembersPersonalData(): void
     {
         $model = $this->useModel(FakeLanguageModel::replying(['answer' => 'Bonjour', 'action' => null, 'resolved' => true]));
-        $this->signInAssociationMember(['materiel'], 'secret.president@example.test');
+        $member = $this->signInAssociationMember(['materiel'], 'secret.president@example.test');
+        $member->getAssociation()->setNom('Les Lions de Feytiat');
+        $this->em->flush();
 
         $this->requestJson('POST', '/api/chatbot/message', ['message' => 'Bonjour Féo']);
 
         $this->assertResponseIsSuccessful();
         $prompt = json_encode($model->calls[0], JSON_THROW_ON_ERROR);
+        self::assertStringContainsString('Les Lions de Feytiat', $prompt);
         self::assertStringNotContainsString('secret.president', $prompt);
-        self::assertStringNotContainsString('Association secret', $prompt);
     }
 
     public function testVisitorAskingForProtectedProcedureIsSentToLogin(): void

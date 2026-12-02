@@ -13,6 +13,8 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * Réponse de l'assistant Féo.
  *
+ * - Un membre d'association connecté peut interroger Féo sur les demandes de SON association :
+ *   elles sont lues côté serveur à partir de la session, jamais d'un identifiant envoyé.
  * - Suggestion rapide : réponse immédiate, sans appel au modèle.
  * - Question libre : le modèle répond dans un format JSON contrôlé ; s'il est indisponible, une
  *   reconnaissance par mots-clés prend le relais (mode simplifié).
@@ -29,6 +31,7 @@ final class ChatbotService
         private readonly LanguageModel $languageModel,
         private readonly ChatbotKnowledge $knowledge,
         private readonly ChatbotPromptBuilder $promptBuilder,
+        private readonly ChatbotAccountData $accountData,
         private readonly AppSettingsService $settings,
         private readonly ChatbotUnresolvedQuestionRepository $unresolvedQuestions,
         private readonly EntityManagerInterface $entityManager,
@@ -47,40 +50,75 @@ final class ChatbotService
     public function reply(ChatbotRequest $request, ?User $user): array
     {
         $context = ChatbotContext::forUser($user);
+        $account = null !== $context->association ? $this->accountData->forAssociation($context->association) : null;
 
         if (null !== $request->suggestion) {
+            if (ChatbotAction::Requests === $request->suggestion && null !== $account) {
+                return $this->answer($this->ownRequestsAnswer($account), ChatbotAction::Requests, $context, false);
+            }
+
             return $this->answer($this->knowledge->answerFor($request->suggestion), $request->suggestion, $context, false);
         }
 
         $message = (string) $request->message;
         try {
-            $model = $this->askModel($message, $request->history, $context);
+            $model = $this->askModel($message, $request->history, $context, $account);
         } catch (LanguageModelUnavailableException) {
-            $action = $this->knowledge->match($message);
-
-            return null !== $action
-                ? $this->answer($this->knowledge->answerFor($action), $action, $context, true)
-                : $this->fallback($message, true);
+            return $this->simplifiedReply($message, $context, $account);
         }
 
         if (!$model['resolved'] || '' === $model['answer']) {
             return $this->fallback($message, false, '' === $model['answer'] ? null : $model['answer']);
         }
 
-        return $this->answer($model['answer'], $model['action'], $context, false);
+        $reply = $this->answer($model['answer'], $model['action'], $context, false);
+        $requestLink = null !== $model['request'] ? $account?->requestLink($model['request']) : null;
+        if (null !== $requestLink) {
+            array_unshift($reply['actions'], $requestLink);
+        }
+
+        return $reply;
+    }
+
+    /**
+     * Mode simplifié : mots-clés, et bilan des demandes calculé sans IA pour une association.
+     *
+     * @return array{answer: string, actions: list<array{id: string, label: string, path: string}>, resolved: bool, degraded: bool, contact: array{email: string, phone: string|null, hours: string|null}|null}
+     */
+    private function simplifiedReply(string $message, ChatbotContext $context, ?ChatbotAccountSnapshot $account): array
+    {
+        if ($this->knowledge->isAboutOwnRequests($message)) {
+            return null !== $account
+                ? $this->answer($this->ownRequestsAnswer($account), ChatbotAction::Requests, $context, true)
+                : $this->answer('Pour retrouver vos demandes, connectez-vous à l’espace de votre association.', ChatbotAction::Requests, $context, true);
+        }
+
+        $action = $this->knowledge->match($message);
+
+        return null !== $action
+            ? $this->answer($this->knowledge->answerFor($action), $action, $context, true)
+            : $this->fallback($message, true);
+    }
+
+    private function ownRequestsAnswer(ChatbotAccountSnapshot $account): string
+    {
+        $year = (int) (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('Y');
+
+        return $account->yearSummary($year)."\n\nLe détail de chaque demande est dans votre historique.";
     }
 
     /**
      * @param list<array{role: 'user'|'assistant', content: string}> $history
      *
-     * @return array{answer: string, action: ChatbotAction|null, resolved: bool}
+     * @return array{answer: string, action: ChatbotAction|null, request: string|null, resolved: bool}
      *
      * @throws LanguageModelUnavailableException
      */
-    private function askModel(string $message, array $history, ChatbotContext $context): array
+    private function askModel(string $message, array $history, ChatbotContext $context, ?ChatbotAccountSnapshot $account): array
     {
+        $campaign = null === $account ? $this->accountData->campaignInfo() : null;
         $raw = $this->languageModel->complete([
-            ['role' => 'system', 'content' => $this->promptBuilder->build($context)],
+            ['role' => 'system', 'content' => $this->promptBuilder->build($context, $account, $campaign)],
             ...$history,
             ['role' => 'user', 'content' => $message],
         ]);
@@ -99,6 +137,7 @@ final class ChatbotService
         return [
             'answer' => ChatbotTextSanitizer::answer($data['answer']),
             'action' => $action,
+            'request' => is_string($data['request'] ?? null) ? $data['request'] : null,
             'resolved' => false !== ($data['resolved'] ?? true),
         ];
     }

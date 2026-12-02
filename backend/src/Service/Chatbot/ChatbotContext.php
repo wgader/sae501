@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Service\Chatbot;
 
+use App\Entity\Association;
 use App\Entity\User;
 
 /**
- * Ce que l'assistant sait de la personne : connectée ou non, et les modules ouverts à son
- * association. Aucune donnée personnelle ni aucun dossier n'est transmis au modèle.
+ * Qui parle à l'assistant, déterminé côté serveur à partir de la session : un visiteur, ou un
+ * membre d'une association (dont seules les demandes de cette association sont lues).
  */
 final readonly class ChatbotContext
 {
@@ -18,6 +19,7 @@ final readonly class ChatbotContext
     private function __construct(
         public bool $isAssociation,
         public array $activeModules,
+        public ?Association $association = null,
     ) {
     }
 
@@ -35,7 +37,7 @@ final readonly class ChatbotContext
             'evenement' => $association->isModuleEvenementActif(),
         ]));
 
-        return new self(true, $modules);
+        return new self(true, $modules, $association);
     }
 
     public function allows(ChatbotAction $action): bool
