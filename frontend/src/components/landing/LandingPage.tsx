@@ -7,6 +7,7 @@ import HeroSection from './HeroSection';
 import LandingHeader from './LandingHeader';
 import ModulesSection from './ModulesSection';
 import StepsSection from './StepsSection';
+import TeamSection from './TeamSection';
 
 interface LandingPageProps {
   isConnected?: boolean;
@@ -26,6 +27,7 @@ export default function LandingPage({ isConnected = false, onLogout }: LandingPa
           <HeroSection />
           <ModulesSection />
           <StepsSection />
+          <TeamSection />
           <FaqSection />
           <CtaSection />
         </main>

@@ -12,6 +12,8 @@ interface GrantDocumentsStepProps {
   onUpload: (file: File, documentType: string) => Promise<boolean>;
   onEdit: () => void;
   onBack: () => void;
+  /** Quitte le dossier en le laissant en brouillon (les pièces sont déjà enregistrées). */
+  onSaveDraft: () => void;
   onSubmit: () => void;
 }
 
@@ -24,6 +26,7 @@ export default function GrantDocumentsStep({
   onUpload,
   onEdit,
   onBack,
+  onSaveDraft,
   onSubmit,
 }: GrantDocumentsStepProps) {
   const canSubmit = documents.length > 0;
@@ -88,6 +91,7 @@ export default function GrantDocumentsStep({
         <Button variant="ghost" onClick={onBack} className="w-full sm:w-auto">Mes demandes</Button>
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button variant="secondary" onClick={onEdit} disabled={isSubmitting} className="w-full sm:w-auto">Modifier la demande</Button>
+          <Button variant="secondary" onClick={onSaveDraft} disabled={isSubmitting || isUploading} className="w-full sm:w-auto">Enregistrer le brouillon</Button>
           <Button onClick={onSubmit} isLoading={isSubmitting} disabled={!canSubmit || isUploading} className="w-full sm:w-auto">
             Transmettre à la mairie
           </Button>
