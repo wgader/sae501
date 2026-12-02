@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import Notice from '@/components/ui/Notice';
+import VaultDocumentSelector from '@/components/vault/VaultDocumentSelector';
 import { IconArrowLeft, IconArrowRight, IconCheck, IconLocation, IconWarning } from '@/components/ui/icons';
 import {
   ApiError,
@@ -440,18 +441,14 @@ export default function RoomBookingDetailView({
 
             {/* Pièce justificative requise */}
             <div>
-              <label htmlFor="detail-justificatif" className="block text-xs font-bold uppercase tracking-wider text-muted">
+              <span className="block text-xs font-bold uppercase tracking-wider text-muted">
                 Pièce justificative (Attestation d&apos;assurance responsabilité civile)
-              </label>
-              <p className="mt-0.5 text-caption text-muted">
-                Formats acceptés : PDF, PNG, JPEG (10 Mo max)
-              </p>
-              <input
-                id="detail-justificatif"
-                type="file"
+              </span>
+              <VaultDocumentSelector
+                onFileSelect={setFile}
                 accept=".pdf,.png,.jpg,.jpeg,.webp"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="mt-1.5 block w-full text-xs text-muted file:mr-3 file:rounded-md file:border-0 file:bg-paper file:px-3 file:py-2 file:text-xs file:font-bold file:text-ink hover:file:bg-line/60 cursor-pointer"
+                hint="Formats acceptés : PDF, PNG, JPEG (10 Mo max)"
+                className="mt-1.5"
               />
               {file && (
                 <p className="mt-1 flex items-center gap-1.5 text-caption text-primary">
