@@ -72,6 +72,21 @@ test.describe('Demande de subvention', () => {
         await expect(page.getByText('L’IBAN est obligatoire.')).toBeVisible();
     });
 
+    test('Un brouillon complet se reprend aux pièces et s’enregistre depuis l’étape 2', async ({ page }) => {
+        // Nom, montant et RIB renseignés, budget jamais validé : c'est le cas réel du formulaire.
+        const completeDraft = { ...draft, intituleProjet: 'Tournoi des jeunes', montantDemande: '800.00', bic: 'CMCIFRPP', iban: 'FR1420041010050500013M02606' };
+        await mockGrantApi(page);
+        await page.route('**/api/grants/drafts', (route) => route.fulfill({ json: [completeDraft] }));
+
+        await page.goto('/subventions');
+        await page.getByRole('button', { name: /Tournoi des jeunes/ }).click();
+        await expect(page.getByRole('heading', { name: 'Pièces justificatives' })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+        await expect(page.getByText('Votre brouillon est enregistré avec ses pièces', { exact: false })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Pièces justificatives' })).toHaveCount(0);
+    });
+
     test('Un dossier transmis quitte les brouillons et passe en attente', async ({ page }) => {
         const readyDraft = {
             ...draft,

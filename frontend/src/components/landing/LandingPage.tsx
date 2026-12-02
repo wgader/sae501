@@ -4,10 +4,10 @@ import { MotionConfig } from 'motion/react';
 import CtaSection from './CtaSection';
 import FaqSection from './FaqSection';
 import HeroSection from './HeroSection';
-import LandingFooter from './LandingFooter';
 import LandingHeader from './LandingHeader';
 import ModulesSection from './ModulesSection';
 import StepsSection from './StepsSection';
+import TeamSection from './TeamSection';
 
 interface LandingPageProps {
   isConnected?: boolean;
@@ -27,10 +27,10 @@ export default function LandingPage({ isConnected = false, onLogout }: LandingPa
           <HeroSection />
           <ModulesSection />
           <StepsSection />
+          <TeamSection />
           <FaqSection />
           <CtaSection />
         </main>
-        <LandingFooter />
       </div>
     </MotionConfig>
   );

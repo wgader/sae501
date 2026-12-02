@@ -15,6 +15,7 @@ export const routes = {
   adminRegistration: (id: number) => withQuery('/admin/inscription/dossier', { id }),
   adminGrant: (id: number) => withQuery('/admin/subvention/demande', { id }),
   adminEquipmentRequest: (id: number) => withQuery('/admin/materiel/demandes/detail', { id }),
+  adminRoomRequest: (id: number) => withQuery('/admin/salle/demandes/detail', { id }),
   adminEventAnnexes: (id: number) => withQuery('/admin/evenements/pieces-annexes', { id }),
   request: (id: string | number, type?: string) =>
     withQuery('/historique/demande', type ? { id, type } : { id }),

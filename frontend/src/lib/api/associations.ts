@@ -25,6 +25,32 @@ export function getAssociation(id: number): Promise<Association> {
   return request<Association>(`/api/admin/associations/${id}`);
 }
 
+export interface AssociationIdentityInput {
+  nom: string;
+  nombreMembres: number | null;
+  categorie: string | null;
+  contact?: { prenom: string; nom: string; email: string; telephone: string | null };
+}
+
+/** La mairie corrige l'identité d'une association et les coordonnées de son contact. */
+export function updateAssociationIdentity(id: number, input: AssociationIdentityInput): Promise<Association> {
+  return request<Association>(`/api/admin/associations/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+/** Photo de profil d'une association, changée par la mairie. */
+export function uploadAdminAssociationPhoto(id: number, file: File): Promise<Association> {
+  const body = new FormData();
+  body.append('photo', file);
+  return request<Association>(`/api/admin/associations/${id}/photo`, { method: 'POST', body });
+}
+
+export function deleteAdminAssociationPhoto(id: number): Promise<Association> {
+  return request<Association>(`/api/admin/associations/${id}/photo`, { method: 'DELETE' });
+}
+
 export function updateAssociationStatus(
   id: number,
   status: AssociationStatus,

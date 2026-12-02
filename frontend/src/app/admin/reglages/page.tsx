@@ -9,6 +9,7 @@ import FaqSettingsPanel from '@/components/admin/settings/FaqSettingsPanel';
 import GrantSettingsPanel from '@/components/admin/settings/GrantSettingsPanel';
 import LegalSettingsPanel from '@/components/admin/settings/LegalSettingsPanel';
 import RoomSettingsPanel from '@/components/admin/settings/RoomSettingsPanel';
+import RoomCategoriesPanel from '@/components/admin/settings/RoomCategoriesPanel';
 import SettingsTabs, { type SettingsTab } from '@/components/admin/settings/SettingsTabs';
 import { accessFromRoles } from '@/lib/agentAccess';
 import { readSession } from '@/lib/session';
@@ -20,9 +21,14 @@ const ALL_TABS: SettingsTab[] = [
   {
     id: 'salles',
     label: 'Salles',
-    description: 'Horaires et durée des réservations',
+    description: 'Horaires, durée des réservations et typologies',
     module: 'rooms',
-    panel: <RoomSettingsPanel />,
+    panel: (
+      <>
+        <RoomSettingsPanel />
+        <RoomCategoriesPanel />
+      </>
+    ),
   },
   {
     id: 'materiel',

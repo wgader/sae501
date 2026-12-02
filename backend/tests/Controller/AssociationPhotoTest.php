@@ -95,6 +95,36 @@ final class AssociationPhotoTest extends ControllerRouteTestCase
         self::assertSame($logoUrl, $this->response()['items'][0]['logoUrl']);
     }
 
+    public function testAdministrationReplacesAndRemovesTheAssociationPhoto(): void
+    {
+        $this->authenticateMember();
+        $associationId = $this->em->getRepository(Association::class)->findOneBy(['nom' => 'Club photo'])?->getId();
+        $this->authenticateAsAdmin();
+
+        $this->upload($this->file('logo.png', base64_decode(self::PNG)), '/api/admin/associations/'.$associationId.'/photo');
+        $this->assertResponseIsSuccessful();
+        $logoUrl = $this->response()['logoUrl'];
+        self::assertMatchesRegularExpression('#^/uploads/associations/[a-f0-9]{48}\.png$#', $logoUrl);
+
+        $this->upload($this->file('logo.png', '<?php echo "pas une image"; ?>'), '/api/admin/associations/'.$associationId.'/photo');
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->client->request('DELETE', '/api/admin/associations/'.$associationId.'/photo', [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+        $this->assertResponseIsSuccessful();
+        self::assertNull($this->response()['logoUrl']);
+        self::assertFileDoesNotExist($this->uploadDirectory.'/associations/'.basename($logoUrl));
+    }
+
+    public function testAnAssociationCannotChangeAnotherAssociationPhotoThroughTheAdministration(): void
+    {
+        $this->authenticateMember();
+        $associationId = $this->em->getRepository(Association::class)->findOneBy(['nom' => 'Club photo'])?->getId();
+
+        $this->upload($this->file('logo.png', base64_decode(self::PNG)), '/api/admin/associations/'.$associationId.'/photo');
+
+        $this->assertResponseStatusCodeSame(403);
+    }
+
     public function testUploadRequiresAuthentication(): void
     {
         $this->upload($this->file('logo.png', base64_decode(self::PNG)));
@@ -127,9 +157,9 @@ final class AssociationPhotoTest extends ControllerRouteTestCase
         return new UploadedFile($path, $name, null, null, true);
     }
 
-    private function upload(UploadedFile $file): void
+    private function upload(UploadedFile $file, string $uri = '/api/account/profile/photo'): void
     {
-        $this->client->request('POST', '/api/account/profile/photo', [], ['photo' => $file], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+        $this->client->request('POST', $uri, [], ['photo' => $file], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
     }
 
     /**

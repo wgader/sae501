@@ -1,63 +1,41 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import CampaignRequestFilters, { type CampaignRequestFilterValues } from '@/components/admin/campaign/CampaignRequestFilters';
-import CampaignRequestList from '@/components/admin/campaign/CampaignRequestList';
-import RefuseRequestDialog, { type ReasonIntent } from '@/components/admin/campaign/RefuseRequestDialog';
+import AdminStatusFilterTabs, { type AdminStatusFilterTab } from '@/components/admin/AdminStatusFilterTabs';
+import RoomRequestList from '@/components/admin/salle/RoomRequestList';
 import { useRoomRequests } from '@/hooks/useRoomRequests';
-import { applyRequestFilters, countRequestsByStatus } from '@/lib/roomRequestFilters';
 import type { CampaignRequest } from '@/lib/api/types';
+import Pagination from '@/components/ui/Pagination';
 
-const INITIAL_FILTERS: CampaignRequestFilterValues = { status: 'pending', salleId: '', search: '' };
-
-type ReasonDialogState = { intent: ReasonIntent; request: CampaignRequest } | null;
+type RoomStatus = CampaignRequest['status'] | '';
+const ITEMS_PER_PAGE = 10;
 
 /**
  * Réservations ponctuelles déposées hors campagne : premier arrivé, premier servi. Le créneau
  * est bloqué dès le dépôt ; la mairie confirme, refuse ou annule.
  */
 export default function RoomRequestsPanel() {
-  const { requests, isLoading, error, actions } = useRoomRequests();
-  const [filters, setFilters] = useState<CampaignRequestFilterValues>(INITIAL_FILTERS);
-  const [reasonDialog, setReasonDialog] = useState<ReasonDialogState>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const { requests, isLoading, error } = useRoomRequests();
+  const [status, setStatus] = useState<RoomStatus>('pending');
+  const [page, setPage] = useState(1);
 
-  const salles = useMemo(() => {
-    const byId = new Map<number, string>();
-    requests.forEach((request) => {
-      if (request.salle.id !== null) byId.set(request.salle.id, request.salle.nom ?? '');
-    });
-    return [...byId.entries()].map(([id, nom]) => ({ id, nom })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-  }, [requests]);
+  const counts = useMemo(() => ({
+    pending: requests.filter((request) => request.status === 'pending').length,
+    accepted: requests.filter((request) => request.status === 'accepted').length,
+    refused: requests.filter((request) => request.status === 'refused').length,
+  }), [requests]);
 
-  const visible = applyRequestFilters(requests, filters);
+  const filtered = useMemo(
+    () => requests.filter((request) => !status || request.status === status),
+    [requests, status],
+  );
 
-  const accept = async (request: CampaignRequest) => {
-    setActionError(null);
-    try {
-      await actions.accept(request);
-      setFeedback(`Réservation de ${request.association.nom} confirmée. L’association a été prévenue.`);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'La réservation n’a pas pu être confirmée.');
-    }
-  };
-
-  const confirmReason = async (request: CampaignRequest, reason: string) => {
-    const intent = reasonDialog?.intent ?? 'refuse';
-    await (intent === 'refuse' ? actions.refuse(request, reason) : actions.cancel(request, reason));
-    setReasonDialog(null);
-    setFeedback(
-      intent === 'refuse'
-        ? `Demande de ${request.association.nom} refusée : le créneau est libéré.`
-        : `Réservation de ${request.association.nom} annulée : l’association et les agents ont été prévenus.`,
-    );
-  };
+  const visible = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
   const emptyMessage =
-    filters.status === 'pending' && !filters.search && !filters.salleId
+    status === 'pending'
       ? 'Aucune réservation ponctuelle à traiter.'
-      : 'Aucune réservation ne correspond à ces filtres.';
+      : 'Aucune réservation ne correspond à ce statut.';
 
   return (
     <section aria-labelledby="room-requests-title" className="space-y-5">
@@ -71,23 +49,19 @@ export default function RoomRequestsPanel() {
         </p>
       </header>
 
-      {feedback && (
-        <div role="status" className="flex items-center justify-between gap-4 rounded-soft bg-primary-soft px-4 py-3 text-body-sm font-semibold text-primary">
-          <span>{feedback}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="text-meta font-bold uppercase tracking-label hover:underline">
-            Fermer
-          </button>
-        </div>
-      )}
+      <AdminStatusFilterTabs
+        activeTab={status}
+        onTabChange={(value) => { setStatus(value); setPage(1); }}
+        tabs={[
+          { value: 'pending', label: 'EN ATTENTE', count: counts.pending },
+          { value: 'accepted', label: 'ACCEPTÉES', count: counts.accepted },
+          { value: 'refused', label: 'REFUSÉES', count: counts.refused },
+          { value: '', label: 'TOUTES', count: requests.length },
+        ] satisfies AdminStatusFilterTab<RoomStatus>[]}
+        ariaLabel="Filtres de statut des réservations de salle"
+      />
 
-      {/* Ponctuel : premier arrivé, premier servi, aucun conflit à départager. */}
-      <CampaignRequestFilters values={filters} counts={countRequestsByStatus(requests)} salles={salles} onChange={setFilters} withConflicts={false} />
-
-      {(error ?? actionError) && (
-        <p role="alert" className="rounded-soft bg-danger/10 px-4 py-3 text-body-sm font-semibold text-danger">
-          {error ?? actionError}
-        </p>
-      )}
+      {error && <p role="alert" className="rounded-soft bg-danger/10 px-4 py-3 text-body-sm font-semibold text-danger">{error}</p>}
 
       {isLoading && requests.length === 0 && (
         <p role="status" className="py-10 text-center text-body-sm text-muted">
@@ -100,20 +74,18 @@ export default function RoomRequestsPanel() {
       )}
 
       {visible.length > 0 && (
-        <CampaignRequestList
+        <RoomRequestList
           requests={visible}
-          allRequests={requests}
-          onAccept={accept}
-          onRefuse={(request) => setReasonDialog({ intent: 'refuse', request })}
-          onCancel={(request) => setReasonDialog({ intent: 'cancel', request })}
         />
       )}
 
-      <RefuseRequestDialog
-        request={reasonDialog?.request ?? null}
-        intent={reasonDialog?.intent}
-        onClose={() => setReasonDialog(null)}
-        onConfirm={confirmReason}
+      <Pagination
+        page={page}
+        totalPages={Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))}
+        totalItems={filtered.length}
+        itemsPerPage={ITEMS_PER_PAGE}
+        itemLabel="réservation"
+        onPageChange={setPage}
       />
     </section>
   );

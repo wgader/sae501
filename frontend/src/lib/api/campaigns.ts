@@ -149,8 +149,15 @@ export function getRoomRequests(): Promise<RoomRequestsResponse> {
   return request<RoomRequestsResponse>('/api/admin/room-requests');
 }
 
-export function acceptRoomRequest(requestId: number): Promise<CampaignRequest> {
-  return request<CampaignRequest>(`/api/admin/room-requests/${requestId}/accept`, { method: 'POST' });
+export function getRoomRequest(id: number): Promise<CampaignRequest> {
+  return request<CampaignRequest>(`/api/admin/room-requests/${id}`);
+}
+
+export function acceptRoomRequest(requestId: number, message?: string): Promise<CampaignRequest> {
+  return request<CampaignRequest>(`/api/admin/room-requests/${requestId}/accept`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  });
 }
 
 export function refuseRoomRequest(requestId: number, reason: string): Promise<CampaignRequest> {

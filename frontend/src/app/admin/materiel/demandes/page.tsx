@@ -8,6 +8,8 @@ import EquipmentRequestTile from '@/components/admin/equipment/requests/Equipmen
 import RequestViewToggle, { type RequestView } from '@/components/admin/equipment/requests/RequestViewToggle';
 import EquipmentReservationStatusTabs, { type EquipmentReservationStatus } from '@/components/admin/equipment/EquipmentReservationStatusTabs';
 import EquipmentSectionTabs from '@/components/admin/equipment/EquipmentSectionTabs';
+import AdminEmptyState from '@/components/admin/AdminEmptyState';
+import AdminLoadingState from '@/components/admin/AdminLoadingState';
 import Notice from '@/components/ui/Notice';
 import Pagination from '@/components/ui/Pagination';
 import { useStoredView } from '@/hooks/useStoredView';
@@ -24,6 +26,7 @@ export default function AdminEquipmentReservationsPage() {
   const [counts, setCounts] = useState({ pending: 0, validated: 0, refused: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // Vue liste ou cartes, retenue d’une visite à l’autre.
   const [view, setView] = useStoredView<RequestView>('admin-equipment-requests-view', VIEWS, 'list');
 
   useEffect(() => {
@@ -62,12 +65,12 @@ export default function AdminEquipmentReservationsPage() {
         </div>
         {error && <Notice tone="danger">{error}</Notice>}
         {loading ? (
-          <p className="py-16 text-center text-xs font-bold uppercase tracking-label text-muted">Chargement des demandes...</p>
+          <AdminLoadingState label="Chargement des demandes..." />
         ) : items.length === 0 ? (
-          <section className="rounded-panel border border-line bg-paper py-16 text-center">
-            <p className="font-bold text-ink">Aucune demande trouvée</p>
-            <p className="mt-2 text-sm text-muted">Il n’y a aucune réservation dans cette catégorie.</p>
-          </section>
+          <AdminEmptyState
+            title="Aucune demande trouvée"
+            description="Il n’y a aucune réservation dans cette catégorie."
+          />
         ) : (
           <ul className={view === 'cards' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
             {items.map((reservation) => (

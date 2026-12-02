@@ -1,7 +1,7 @@
 'use client';
 
 import SectionHeader from '@/components/ui/SectionHeader';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   type Association,
   type AssociationDocument,
@@ -9,12 +9,14 @@ import {
   updateAssociationDocument,
   deleteAssociationDocument,
   downloadPrivateDocument,
+  requestBlob,
 } from '@/lib/api';
 import { IconUpload } from '@/components/ui/icons';
 import DocumentItemCard from './DocumentItemCard';
 import AddDocumentModal from './AddDocumentModal';
 import RenameDocumentModal from './RenameDocumentModal';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
+import DocumentPreviewModal from './DocumentPreviewModal';
 
 interface AssociationDocumentsSectionProps {
   association: Association;
@@ -35,6 +37,14 @@ export default function AssociationDocumentsSection({
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [previewingDocumentId, setPreviewingDocumentId] = useState<number | null>(null);
+  const [preview, setPreview] = useState<{ document: AssociationDocument; url: string; isPdf: boolean } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    };
+  }, [preview]);
 
   const handleUpload = async (file: File, typeDocument: string, isVerified: boolean) => {
     setError('');
@@ -96,10 +106,27 @@ export default function AssociationDocumentsSection({
 
   const handlePreview = async (doc: AssociationDocument) => {
     setError('');
+    const isPdf = doc.mimeType?.includes('pdf')
+      || doc.typeDocument.toLowerCase().endsWith('.pdf')
+      || doc.originalName?.toLowerCase().endsWith('.pdf');
+    const isImage = doc.mimeType?.startsWith('image/')
+      || /\.(jpe?g|png|webp|gif|svg)$/i.test(doc.typeDocument)
+      || /\.(jpe?g|png|webp|gif|svg)$/i.test(doc.originalName || '');
+
+    if (!isPdf && !isImage) {
+      setError('L’aperçu est disponible uniquement pour les PDF et les images.');
+      return;
+    }
+
+    setPreviewingDocumentId(doc.id);
     try {
-      await downloadPrivateDocument(doc.fichierUrl, doc.typeDocument);
+      const blob = await requestBlob(doc.fichierUrl);
+      const url = URL.createObjectURL(blob);
+      setPreview({ document: doc, url, isPdf });
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Le document n’est pas disponible.');
+    } finally {
+      setPreviewingDocumentId(null);
     }
   };
 
@@ -188,6 +215,7 @@ export default function AssociationDocumentsSection({
                 onDelete={(d) => setDeletingDoc(d)}
                 onPreview={handlePreview}
                 onDownload={handleDownload}
+                previewing={previewingDocumentId === doc.id}
               />
             </li>
           ))}
@@ -212,6 +240,15 @@ export default function AssociationDocumentsSection({
         onClose={() => setRenamingDoc(null)}
         onRename={handleRename}
       />
+
+      {preview && (
+        <DocumentPreviewModal
+          document={preview.document}
+          url={preview.url}
+          isPdf={preview.isPdf}
+          onClose={() => setPreview(null)}
+        />
+      )}
 
       {/* Modal de confirmation de suppression */}
       {deletingDoc && (

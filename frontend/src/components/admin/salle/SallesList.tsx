@@ -1,8 +1,19 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
-import { archiveSalle, getMediaUrl, getSalles, type Salle, updateSalle, updateSalleStatus } from '@/lib/api';
+import {
+  archiveSalle,
+  getAdminRoomCategories,
+  getMediaUrl,
+  getSalles,
+  type AdminRoomCategory,
+  type Salle,
+  updateSalle,
+  updateSalleStatus,
+} from '@/lib/api';
 import AdminPanel from '@/components/admin/AdminPanel';
+import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
+import { logger } from '@/lib/logger';
 
 const EQUIPMENT_OPTIONS = [
   { value: 'CUISINE', label: 'Cuisine' },
@@ -105,9 +116,12 @@ export default function SallesList() {
   const [form, setForm] = useState<Salle | null>(null);
   const [editingImage, setEditingImage] = useState<File | null>(null);
   const [brokenImageIds, setBrokenImageIds] = useState<number[]>([]);
+  const [roomCategories, setRoomCategories] = useState<AdminRoomCategory[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [categoryError, setCategoryError] = useState('');
   const [search, setSearch] = useState('');
+  const [typologieFilter, setTypologieFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED'>('ALL');
   const [page, setPage] = useState(1);
   const pageSize = 6;
@@ -124,9 +138,12 @@ export default function SallesList() {
         || (statusFilter === 'ACTIVE' && salle.deletedAt === null && salle.isActive)
         || (statusFilter === 'INACTIVE' && salle.deletedAt === null && !salle.isActive);
 
-      return matchesSearch && matchesStatus;
+      const matchesTypologie = typologieFilter === 'all'
+        || (salle.typologie ?? 'salle_polyvalente') === typologieFilter;
+
+      return matchesSearch && matchesStatus && matchesTypologie;
     });
-  }, [salles, search, statusFilter]);
+  }, [salles, search, statusFilter, typologieFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSalles.length / pageSize));
   const visibleSalles = filteredSalles.slice((page - 1) * pageSize, page * pageSize);
@@ -139,9 +156,20 @@ export default function SallesList() {
     }
   }
 
+  async function loadRoomCategories() {
+    try {
+      setRoomCategories(await getAdminRoomCategories());
+      setCategoryError('');
+    } catch (cause) {
+      logger.error('Chargement des typologies de salles impossible', cause);
+      setCategoryError(cause instanceof Error ? cause.message : 'Impossible de charger les typologies.');
+    }
+  }
+
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadSalles();
+      void loadRoomCategories();
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, []);
@@ -155,7 +183,7 @@ export default function SallesList() {
   }
 
   async function save() {
-    if (!form || !form.nom.trim() || !form.adresse.trim() || form.capaciteMax <= 0) {
+    if (!form || !form.nom.trim() || !form.adresse.trim() || form.capaciteMax <= 0 || !form.typologie) {
       setError('Le nom, l\'adresse et une capacité supérieure à zéro sont obligatoires.');
       return;
     }
@@ -177,6 +205,7 @@ export default function SallesList() {
         description: form.description || undefined,
         capaciteMax: form.capaciteMax,
         accesPmr: form.accesPmr,
+        typologie: form.typologie,
         equipementsInclus: form.equipementsInclus,
         image: editingImage ?? undefined,
       });
@@ -230,42 +259,61 @@ export default function SallesList() {
           <span className="rounded-pill bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary">{filteredSalles.length} résultat{filteredSalles.length > 1 ? 's' : ''}</span>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 md:flex-row">
-          <label className="relative flex-1">
-            <span className="sr-only">Rechercher une salle</span>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="salle-search" className={fieldLabelVariants()}>
+              Rechercher
+            </label>
             <input
+              id="salle-search"
+              type="search"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-              placeholder="Rechercher par nom ou adresse..."
-              className="w-full rounded-control border border-line bg-white px-4 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
+              placeholder="Nom, adresse…"
+              className={fieldControlVariants()}
             />
-          </label>
-          <div className="relative w-full md:w-52">
-            <label htmlFor="salle-status-filter" className="sr-only">
-              Filtrer par statut
+          </div>
+          <div>
+            <label htmlFor="salle-typologie-filter" className={fieldLabelVariants()}>
+              Typologie
+            </label>
+            <select
+              id="salle-typologie-filter"
+              value={typologieFilter}
+              onChange={(event) => {
+                  setTypologieFilter(event.target.value);
+                  setPage(1);
+              }}
+              className={fieldControlVariants()}
+            >
+              <option value="all">Toutes les typologies</option>
+              {roomCategories.map((typologie) => (
+                <option key={typologie.code} value={typologie.code}>{typologie.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="salle-status-filter" className={fieldLabelVariants()}>
+              Statut
             </label>
             <select
               id="salle-status-filter"
               value={statusFilter}
               onChange={(event) => { setStatusFilter(event.target.value as typeof statusFilter); setPage(1); }}
-              className="w-full appearance-none rounded-control border border-line bg-white pl-3.5 pr-10 py-2.5 text-sm font-semibold text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              className={fieldControlVariants()}
             >
               <option value="ALL">Tous les statuts</option>
               <option value="ACTIVE">Actives</option>
               <option value="INACTIVE">Indisponibles</option>
               <option value="ARCHIVED">Archivées</option>
             </select>
-            <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-muted" aria-hidden="true">
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </span>
           </div>
         </div>
       </div>
 
       <div className="p-6">
         {error && <p className="mb-4 rounded-control border border-danger/30 bg-rose-50/70 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
+        {categoryError && <p className="mb-4 rounded-control border border-danger/30 bg-rose-50/70 p-3 text-sm font-semibold text-danger" role="alert">{categoryError}</p>}
         {message && <p className="mb-4 rounded-control border border-primary/30 bg-primary-soft/40 p-3 text-sm font-semibold text-primary" role="status">{message}</p>}
 
         {salles.length === 0 ? (
@@ -293,6 +341,18 @@ export default function SallesList() {
                     <textarea value={form.adresse} onChange={(event) => setForm({ ...form, adresse: event.target.value })} rows={2} className="rounded-control border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-primary" aria-label="Adresse de la salle" />
                     <textarea value={form.description ?? ''} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={3} className="rounded-control border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-primary md:col-span-2" aria-label="Description de la salle" />
                     <input type="number" min="1" value={form.capaciteMax} onChange={(event) => setForm({ ...form, capaciteMax: Number(event.target.value) })} className="rounded-control border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-primary" aria-label="Capacité maximale" />
+                    <label className="text-sm font-bold text-ink">
+                      Typologie
+                      <select
+                        value={form.typologie ?? ''}
+                        onChange={(event) => setForm({ ...form, typologie: event.target.value })}
+                        className={fieldControlVariants()}
+                      >
+                        {roomCategories.map((category) => (
+                          <option key={category.code} value={category.code}>{category.label}</option>
+                        ))}
+                      </select>
+                    </label>
 
                     <label className="flex items-center gap-2 text-sm font-bold text-ink cursor-pointer">
                       <input type="checkbox" checked={form.accesPmr} onChange={(event) => setForm({ ...form, accesPmr: event.target.checked })} className="accent-primary" />
@@ -369,6 +429,11 @@ export default function SallesList() {
                         <p className="mt-2 text-xs font-semibold text-muted">
                           Capacité d&apos;accueil : <span className="font-bold text-ink">{salle.capaciteMax} personnes</span>
                         </p>
+                        {salle.typologie && (
+                          <p className="mt-1 text-xs font-semibold text-muted">
+                            Typologie : <span className="font-bold text-ink">{roomCategories.find((category) => category.code === salle.typologie)?.label ?? salle.typologie}</span>
+                          </p>
+                        )}
 
                         <div className="mt-3 flex flex-wrap items-center gap-1.5">
                           {salle.accesPmr && (

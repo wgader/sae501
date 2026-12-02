@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Lato } from 'next/font/google';
 import './globals.css';
 import AppShell from '@/components/layout/AppShell';
+import AppFooter from '@/components/layout/AppFooter';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 const lato = Lato({
@@ -17,7 +18,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         suppressHydrationWarning
         className={`${lato.variable} flex min-h-screen flex-col bg-white font-sans text-ink antialiased md:flex-row`}
       >
-        <AppShell>{children}</AppShell>
+        <AppShell>
+          <div className="flex min-h-screen flex-col">
+            <div className="grid flex-1 grid-rows-1">{children}</div>
+            <AppFooter />
+          </div>
+        </AppShell>
       </body>
     </html>
   );

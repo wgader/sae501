@@ -15,7 +15,7 @@ final class EquipmentReservationAdministrationService
     ) {
     }
 
-    public function updateStatus(ReservationMateriel $reservation, string $status, ?string $noteInterne = null): ReservationMateriel
+    public function updateStatus(ReservationMateriel $reservation, string $status, ?string $message = null): ReservationMateriel
     {
         if (!in_array($status, ['Validée', 'Refusée'], true)) {
             throw new \InvalidArgumentException('Le statut demandé est invalide.');
@@ -25,8 +25,16 @@ final class EquipmentReservationAdministrationService
             throw new \DomainException('Seules les demandes en attente peuvent être traitées.');
         }
 
+        $message = null === $message ? null : trim($message);
+        if ('Refusée' === $status && (null === $message || '' === $message)) {
+            throw new \InvalidArgumentException('Un message à l’association est obligatoire en cas de refus.');
+        }
+        if (null !== $message && mb_strlen($message) > 2000) {
+            throw new \InvalidArgumentException('Le message ne peut pas dépasser 2000 caractères.');
+        }
+
         $reservation->setStatut($status);
-        $reservation->setNoteInterne(null !== $noteInterne ? trim($noteInterne) : $reservation->getNoteInterne());
+        $reservation->setObservations($message);
         $reservation->setUpdatedAt(new \DateTimeImmutable());
         $this->entityManager->flush();
 

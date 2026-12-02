@@ -4,31 +4,32 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import Image from 'next/image';
 import Button from '@/components/ui/Button';
 import { IconTrash, IconUpload } from '@/components/ui/icons';
-import { deleteAssociationPhoto, uploadAssociationPhoto } from '@/lib/api/auth';
 import { getMediaUrl } from '@/lib/api/client';
-import type { AccountProfile } from '@/lib/api/types';
 import { logger } from '@/lib/logger';
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-interface ProfilePhotoProps {
+interface ProfilePhotoProps<T> {
   logoUrl: string | null;
   initials: string;
   /** Faux pour un compte sans association (agent de la mairie). */
   editable: boolean;
-  onChange: (profile: AccountProfile) => void;
+  /** Envoi et retrait : routes de l'association ou de la mairie selon l'écran. */
+  onUpload: (file: File) => Promise<T>;
+  onRemove: () => Promise<T>;
+  onChange: (updated: T) => void;
 }
 
 /** Photo de profil de l'association : envoi, remplacement et retrait. */
-export default function ProfilePhoto({ logoUrl, initials, editable, onChange }: ProfilePhotoProps) {
+export default function ProfilePhoto<T>({ logoUrl, initials, editable, onUpload, onRemove, onChange }: ProfilePhotoProps<T>) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const imageUrl = getMediaUrl(logoUrl);
 
-  const run = async (action: () => Promise<AccountProfile>) => {
+  const run = async (action: () => Promise<T>) => {
     setIsBusy(true);
     setError(null);
     try {
@@ -54,7 +55,7 @@ export default function ProfilePhoto({ logoUrl, initials, editable, onChange }: 
       setError('L’image ne doit pas dépasser 5 Mo.');
       return;
     }
-    void run(() => uploadAssociationPhoto(file));
+    void run(() => onUpload(file));
   };
 
   return (
@@ -87,7 +88,7 @@ export default function ProfilePhoto({ logoUrl, initials, editable, onChange }: 
             {imageUrl ? 'Changer la photo' : 'Ajouter une photo'}
           </Button>
           {imageUrl && (
-            <Button variant="ghost" size="sm" disabled={isBusy} leftIcon={<IconTrash className="h-4 w-4" />} onClick={() => void run(deleteAssociationPhoto)}>
+            <Button variant="ghost" size="sm" disabled={isBusy} leftIcon={<IconTrash className="h-4 w-4" />} onClick={() => void run(onRemove)}>
               Retirer
             </Button>
           )}

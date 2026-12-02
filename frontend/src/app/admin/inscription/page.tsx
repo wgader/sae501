@@ -95,7 +95,7 @@ export default function AdminInscriptionsPage() {
             </p>
           </section>
         ) : filteredAssociations.length === 0 ? (
-          <section className="rounded-2xl border border-line bg-paper py-16 text-center">
+          <section className="rounded-card border border-line bg-paper py-16 text-center">
             <p className="text-base font-bold text-ink">
               Aucune demande trouvée
             </p>

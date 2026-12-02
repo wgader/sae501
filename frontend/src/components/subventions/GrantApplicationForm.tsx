@@ -115,8 +115,10 @@ export default function GrantApplicationForm() {
   const openDraft = (draft: GrantDraft) => {
     clearMessages();
     setActiveDraft(draft);
-    setForm(grantFormFromDraft(draft));
-    setStep(draft.budgetValide ? 'documents' : 'project');
+    const draftForm = grantFormFromDraft(draft);
+    setForm(draftForm);
+    // Un brouillon déjà complet (nom, montant, RIB) reprend aux pièces justificatives.
+    setStep(Object.keys(validateGrantForm(draftForm)).length === 0 ? 'documents' : 'project');
     setDocuments([]);
     setIsDirty(false);
   };
@@ -263,6 +265,10 @@ export default function GrantApplicationForm() {
               setStep('project');
             }}
             onBack={backToDrafts}
+            onSaveDraft={() => {
+              backToDrafts();
+              setNotice('Votre brouillon est enregistré avec ses pièces : reprenez-le quand vous voulez pour le transmettre.');
+            }}
           />
         )}
       </div>
