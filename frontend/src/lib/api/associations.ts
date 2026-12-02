@@ -40,6 +40,17 @@ export function updateAssociationIdentity(id: number, input: AssociationIdentity
   });
 }
 
+/** Photo de profil d'une association, changée par la mairie. */
+export function uploadAdminAssociationPhoto(id: number, file: File): Promise<Association> {
+  const body = new FormData();
+  body.append('photo', file);
+  return request<Association>(`/api/admin/associations/${id}/photo`, { method: 'POST', body });
+}
+
+export function deleteAdminAssociationPhoto(id: number): Promise<Association> {
+  return request<Association>(`/api/admin/associations/${id}/photo`, { method: 'DELETE' });
+}
+
 export function updateAssociationStatus(
   id: number,
   status: AssociationStatus,

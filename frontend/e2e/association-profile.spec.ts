@@ -74,6 +74,39 @@ test('Le profil affiche l’erreur du serveur sous le champ concerné', async ({
     await expect(page.getByText('Le nom de l’association est obligatoire.')).toBeVisible();
 });
 
+test('Le nombre d’adhérents n’accepte que des chiffres et reste plafonné', async ({ page }) => {
+    await signIn(page, 'association', member);
+    let patched = false;
+    await page.route(/\/api\//, async (route) => {
+        const request = route.request();
+        const { pathname } = new URL(request.url());
+        if (pathname === '/api/auth/session') return route.fulfill({ json: { user: member } });
+        if (pathname === '/api/account/profile' && request.method() === 'PATCH') {
+            patched = true;
+            return route.fulfill({ json: profile });
+        }
+        if (pathname === '/api/account/profile') return route.fulfill({ json: profile });
+        return route.fulfill({ json: [] });
+    });
+
+    await page.goto('/profil');
+    const members = page.getByLabel('Nombre d’adhérents');
+    await members.pressSequentially('1e2-5');
+    await expect(members).toHaveValue('125');
+
+    await members.fill('');
+    await members.pressSequentially('1000000000000');
+    await expect(members).toHaveValue('100000');
+    await members.fill('');
+    await members.pressSequentially('999999');
+    await expect(members).toHaveValue('999999');
+    await expect(page.getByText('Le nombre d’adhérents ne peut pas dépasser 100 000.')).toBeVisible();
+
+    // Rien ne part au serveur tant que l’erreur est affichée.
+    await page.getByRole('button', { name: /Enregistrer les modifications/ }).click();
+    expect(patched).toBe(false);
+});
+
 test('La mairie modifie l’identité et le contact d’une association', async ({ page }) => {
     await signIn(page, 'admin', admin);
     let sent: Record<string, unknown> | null = null;

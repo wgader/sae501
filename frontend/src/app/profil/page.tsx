@@ -3,10 +3,10 @@
 import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import FormField from '@/components/ui/FormField';
 import Button from '@/components/ui/Button';
-import { ApiError, AccountProfile, apiFieldErrors, getAccountProfile, updateAccountProfile } from '@/lib/api';
+import { ApiError, AccountProfile, apiFieldErrors, deleteAssociationPhoto, getAccountProfile, updateAccountProfile, uploadAssociationPhoto } from '@/lib/api';
 import ProfilePhoto from '@/components/profile/ProfilePhoto';
 import AssociationIdentityFields from '@/components/shared/AssociationIdentityFields';
-import { identityPayload, type AssociationIdentityForm } from '@/lib/associationCategories';
+import { identityPayload, membersError, type AssociationIdentityForm } from '@/lib/associationCategories';
 import { subscribeSession } from '@/lib/session';
 import { getStoredAssociationName, getAssociationInitials, getStoredUserName, getUserInitials, getPersonInitials } from '@/lib/authUtils';
 
@@ -95,6 +95,8 @@ export default function ProfilPage() {
     event.preventDefault();
     clearMessages();
     setFieldErrors({});
+    // L'erreur est déjà affichée sous le champ : inutile d'interroger le serveur.
+    if (isAssociation && membersError(identity.nombreMembres)) return;
     setIsSaving(true);
 
     try {
@@ -146,6 +148,8 @@ export default function ProfilPage() {
                 logoUrl={profile?.logoUrl ?? null}
                 initials={initials}
                 editable={profile?.typeCompte === 'association'}
+                onUpload={uploadAssociationPhoto}
+                onRemove={deleteAssociationPhoto}
                 onChange={setProfile}
               />
               <h2 id="profile-summary" className="mt-5 text-xl font-bold leading-tight text-black">{displayName}</h2>

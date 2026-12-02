@@ -53,6 +53,17 @@ final class SessionCookieTest extends ControllerRouteTestCase
         $this->assertJsonContains(['user' => ['email' => 'agent@example.test']]);
     }
 
+    public function testTownHallAccountCannotSignInOnTheAssociationSide(): void
+    {
+        $this->createUser('agent@example.test', 'mairie', ['ROLE_MAIRIE', 'ROLE_ADMIN']);
+
+        $this->requestJson('POST', '/api/auth/login', ['email' => 'agent@example.test', 'password' => $this->password]);
+
+        $this->assertResponseStatusCodeSame(403);
+        $this->assertJsonContains(['message' => 'Ce compte est un compte agent : connectez-vous depuis l’espace agents.']);
+        self::assertSame([], $this->client->getResponse()->headers->getCookies());
+    }
+
     public function testStateChangingRequestWithCookieRequiresTheCsrfHeader(): void
     {
         $this->createUser('agent@example.test', 'mairie', ['ROLE_ADMIN']);

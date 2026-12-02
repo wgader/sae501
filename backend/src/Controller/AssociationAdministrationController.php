@@ -12,6 +12,7 @@ use App\Repository\ExternalEventRepository;
 use App\Repository\ReservationMaterielRepository;
 use App\Repository\ReservationSalleRepository;
 use App\Service\AssociationDeletionService;
+use App\Service\AssociationPhotoService;
 use App\Service\AssociationProfileService;
 use App\Service\AssociationRequestAggregationService;
 use App\Service\AssociationRequestDocumentsNotifier;
@@ -47,6 +48,7 @@ final class AssociationAdministrationController extends AbstractController
         private readonly AssociationDeletionService $deletionService,
         private readonly LoggerInterface $logger,
         private readonly AssociationProfileService $profiles,
+        private readonly AssociationPhotoService $photos,
     ) {
     }
 
@@ -144,6 +146,42 @@ final class AssociationAdministrationController extends AbstractController
         }
 
         $this->entityManager->flush();
+
+        return $this->json(self::serializeAssociation($association));
+    }
+
+    /** La mairie remplace la photo de profil d’une association (mêmes contrôles que pour l’association). */
+    #[Route('/{id<\d+>}/photo', name: 'admin_association_photo_update', methods: ['POST'])]
+    public function updatePhoto(int $id, Request $request): JsonResponse
+    {
+        $association = $this->associationRepository->find($id);
+        if (!$association) {
+            return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $photo = $request->files->get('photo');
+        if (!$photo instanceof UploadedFile) {
+            return $this->json(['message' => 'Choisissez une image.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        try {
+            $this->photos->replace($association, $photo);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->json(self::serializeAssociation($association));
+    }
+
+    #[Route('/{id<\d+>}/photo', name: 'admin_association_photo_delete', methods: ['DELETE'])]
+    public function deletePhoto(int $id): JsonResponse
+    {
+        $association = $this->associationRepository->find($id);
+        if (!$association) {
+            return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $this->photos->remove($association);
 
         return $this->json(self::serializeAssociation($association));
     }
@@ -327,7 +365,7 @@ final class AssociationAdministrationController extends AbstractController
                 && (
                     $previousStatus !== $status
                     || $association->getUsers()->exists(
-                        static fn (int $_index, \App\Entity\User $user): bool => !$user->isVerified() && null === $user->getActivationToken()
+                        static fn (int $_index, User $user): bool => !$user->isVerified() && null === $user->getActivationToken()
                     )
                 );
             if ($needsActivationEmail) {

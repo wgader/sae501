@@ -47,7 +47,8 @@ final class AssociationProfileService
             $members = $fields['nombreMembres'];
             if (null === $members || '' === $members) {
                 $association->setNombreMembres(null);
-            } elseif (is_int($members) || (is_string($members) && ctype_digit($members))) {
+            } elseif (is_int($members) || (is_string($members) && ctype_digit($members) && strlen($members) <= 9)) {
+                // La borne haute (MAX_MEMBERS) est vérifiée par la contrainte de l’entité.
                 $association->setNombreMembres((int) $members);
             } else {
                 $errors['nombreMembres'] = 'Le nombre d’adhérents doit être un nombre entier.';
