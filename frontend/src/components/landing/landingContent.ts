@@ -4,6 +4,7 @@ import { IconEvenement, IconMateriel, IconSalle, IconSubvention, type IconProps 
 export const LANDING_ANCHORS = {
   modules: 'modules',
   steps: 'etapes',
+  team: 'equipe',
   faq: 'questions',
 } as const;
 
@@ -12,6 +13,7 @@ export const LANDING_FAQ_LIMIT = 6;
 export const LANDING_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: `#${LANDING_ANCHORS.modules}`, label: 'Modules' },
   { href: `#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
+  { href: `#${LANDING_ANCHORS.team}`, label: 'Équipe' },
   { href: `#${LANDING_ANCHORS.faq}`, label: 'Questions' },
 ];
 
@@ -84,4 +86,19 @@ export const LANDING_FAQ: ReadonlyArray<{ question: string; answer: string }> = 
     question: 'Comment suivre mes demandes ?',
     answer: 'Chaque demande affiche son statut dans votre espace, et un e-mail vous prévient à chaque décision.',
   },
+];
+
+export interface TeamMember {
+  name: string;
+  roles: [string, ...string[]];
+  /** Portrait dans public/assets/equipe/ ; tant qu'il manque, les initiales s'affichent. */
+  photo: string;
+  tone: ModuleId;
+}
+
+export const LANDING_TEAM: ReadonlyArray<TeamMember> = [
+  { name: 'Manon Lippler', roles: ['Cheffe de projet', 'Designer UX'], photo: '/assets/equipe/manon-lippler.webp', tone: 'grants' },
+  { name: 'Suzanne Kamara', roles: ['Product owner', 'Designer UI'], photo: '/assets/equipe/suzanne-kamara.webp', tone: 'rooms' },
+  { name: 'Vivien Pain', roles: ['Développeur front-end'], photo: '/assets/equipe/vivien-pain.webp', tone: 'equipment' },
+  { name: 'Wahel Gader', roles: ['Développeur back-end', 'DevOps'], photo: '/assets/equipe/wahel-gader.webp', tone: 'events' },
 ];
