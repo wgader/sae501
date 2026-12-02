@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import LateralNavBar from '@/components/layout/LateralNavBar';
 import AssociationNotificationBell from '@/components/notifications/AssociationNotificationBell';
+import FeoWidget from '@/components/chatbot/FeoWidget';
 import { useSessionKind } from '@/hooks/useSessionKind';
 
 /** Pages sans la navigation de l'espace associations (connexion, inscription, admin…). */
@@ -25,6 +26,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {showNavigation && <LateralNavBar />}
       {showNavigation && <AssociationNotificationBell />}
       <div className="min-w-0 flex-1">{children}</div>
+      {/* Assistant Féo : pour les visiteurs et les associations, pas dans l'espace mairie. */}
+      {!currentPage.startsWith('/admin') && <FeoWidget />}
     </>
   );
 }

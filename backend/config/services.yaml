@@ -27,6 +27,10 @@ services:
     App\:
         resource: '../src/*/*.php'
 
+    # Assistant Féo : ses services sont regroupés dans un sous-dossier.
+    App\Service\Chatbot\:
+        resource: '../src/Service/Chatbot/*.php'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 

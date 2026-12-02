@@ -853,3 +853,48 @@ export type ScheduleHistory = {
   };
   years: ScheduleHistoryYear[];
 };
+
+/** Assistant Féo : bouton de redirection, toujours vers une page interne choisie par l'API. */
+export type ChatbotAction = {
+  id: string;
+  label: string;
+  path: string;
+};
+
+export type ChatbotContact = {
+  email: string;
+  phone: string | null;
+  hours: string | null;
+};
+
+export type ChatbotReply = {
+  answer: string;
+  actions: ChatbotAction[];
+  resolved: boolean;
+  /** Vrai quand l'IA est indisponible et que Féo répond par mots-clés. */
+  degraded: boolean;
+  contact: ChatbotContact | null;
+};
+
+export type ChatbotHistoryItem = {
+  role: 'user' | 'assistant';
+  content: string;
+};
+
+export type ChatbotSupportSettings = ChatbotContact & {
+  limits: { hours: number };
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type ChatbotUnresolvedQuestion = {
+  id: number;
+  question: string;
+  createdAt: string;
+};
+
+export type ChatbotUnresolvedList = {
+  total: number;
+  retentionDays: number;
+  items: ChatbotUnresolvedQuestion[];
+};

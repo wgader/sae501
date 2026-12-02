@@ -7,7 +7,7 @@ export interface SettingsTab {
   id: string;
   label: string;
   description: string;
-  module: 'rooms' | 'equipment' | 'subventions' | 'faq' | 'legal';
+  module: 'rooms' | 'equipment' | 'subventions' | 'faq' | 'legal' | 'assistant';
   panel: ReactNode;
 }
 
@@ -32,6 +32,7 @@ const dotVariants = cva('size-3 shrink-0 rounded-full', {
       subventions: 'bg-module-grants',
       faq: 'bg-primary',
       legal: 'bg-moss',
+      assistant: 'bg-feo-mane',
     },
   },
 });
