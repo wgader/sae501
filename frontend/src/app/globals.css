@@ -32,6 +32,11 @@
     --color-brand-dot: var(--Feytiat-Green);
     --color-brand-cyan: var(--Feytiat-Cyan);
 
+    /* Féo, le lion mascotte de l'assistant */
+    --color-feo-mane: var(--Feo-Mane);
+    --color-feo-face: var(--Feo-Face);
+    --color-feo-muzzle: var(--Feo-Muzzle);
+
     /* Compatibility aliases for existing classes */
     --color-Primary: var(--Mosaic-Tile);
     --color-Neutral: var(--White);
@@ -54,6 +59,8 @@
     --spacing-planning-slot: 1.75rem;
     --spacing-planning-gutter: 3.5rem;
     --spacing-planning-viewport: 36rem;
+    --spacing-chat-panel: 38rem;
+    --spacing-chat-panel-max: calc(100dvh - 8rem);
 
     /* Reusable shape tokens */
     --radius-control: 0.625rem;
@@ -115,6 +122,10 @@
     /* Logo de la ville */
     --Feytiat-Green: #97BF0D;
     --Feytiat-Cyan: #00A9B5;
+    /* Féo */
+    --Feo-Mane: #E39B32;
+    --Feo-Face: #F7D49B;
+    --Feo-Muzzle: #FFF4E2;
     /* Statuts : demande en attente, module événements */
     --Ochre: #9C7A19;
     --Sand: #D9C2A7;
