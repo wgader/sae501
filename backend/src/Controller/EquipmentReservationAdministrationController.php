@@ -74,7 +74,8 @@ final class EquipmentReservationAdministrationController extends AbstractControl
         if (array_key_exists('message', $payload) && !is_string($payload['message'])) {
             return $this->json(['message' => 'Le message doit être une chaîne de caractères.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
-        $message = isset($payload['message']) && is_string($payload['message'])
+        // Déjà vérifié : s'il est présent, le message est une chaîne.
+        $message = isset($payload['message'])
             ? trim($payload['message'])
             : null;
 
