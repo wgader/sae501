@@ -46,12 +46,12 @@ final class CampaignRequestService
         return $this->reservationRepository->findBy(['campaign' => $campaign], ['dateDebut' => 'ASC']);
     }
 
-    public function accept(ReservationSalle $reservation, User $agent): ReservationSalle
+    public function accept(ReservationSalle $reservation, User $agent, ?string $message = null): ReservationSalle
     {
         $this->assertEditable($reservation);
         $this->assertNoConflict($reservation->getSalle(), $reservation->getDateDebut(), $reservation->getDateFin(), $reservation->getId());
 
-        $reservation->setStatut(self::STATUS_ACCEPTED)->setDecisionComment(null);
+        $reservation->setStatut(self::STATUS_ACCEPTED)->setDecisionComment($this->cleanReason($message));
 
         return $this->record($reservation, $agent, 'Demande acceptée', 'La mairie a accepté la demande.', RoomReservationDecisionNotifier::DECISION_ACCEPTED);
     }

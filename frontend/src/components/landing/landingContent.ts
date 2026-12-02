@@ -1,11 +1,10 @@
 import type { ComponentType } from 'react';
 import { IconEvenement, IconMateriel, IconSalle, IconSubvention, type IconProps } from '@/components/ui/icons';
 
-export const CITY_WEBSITE_URL = 'https://www.ville-feytiat.fr';
-
 export const LANDING_ANCHORS = {
   modules: 'modules',
   steps: 'etapes',
+  team: 'equipe',
   faq: 'questions',
 } as const;
 
@@ -14,6 +13,7 @@ export const LANDING_FAQ_LIMIT = 6;
 export const LANDING_NAV: ReadonlyArray<{ href: string; label: string }> = [
   { href: `#${LANDING_ANCHORS.modules}`, label: 'Modules' },
   { href: `#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
+  { href: `#${LANDING_ANCHORS.team}`, label: 'Équipe' },
   { href: `#${LANDING_ANCHORS.faq}`, label: 'Questions' },
 ];
 
@@ -63,10 +63,20 @@ export const LANDING_MODULES: ReadonlyArray<LandingModule> = [
   },
 ];
 
-export const LANDING_STEPS: ReadonlyArray<{ title: string; text: string }> = [
-  { title: 'Créez le compte', text: 'Le nom de l’asso, son président, un contact.' },
-  { title: 'La mairie valide', text: 'Vous recevez un e-mail pour activer l’espace.' },
-  { title: 'C’est parti', text: 'Déposez vos demandes et suivez chaque réponse.' },
+export type StepId = 'signup' | 'validation' | 'requests';
+
+export interface LandingStep {
+  id: StepId;
+  title: string;
+  text: string;
+  /** Couleur de module reprise par la carte, pour rester dans la palette de la page. */
+  tone: ModuleId;
+}
+
+export const LANDING_STEPS: ReadonlyArray<LandingStep> = [
+  { id: 'signup', title: 'Créez le compte', text: 'Le nom de l’asso, son président, un contact : deux minutes suffisent.', tone: 'grants' },
+  { id: 'validation', title: 'La mairie valide', text: 'Vous recevez un e-mail pour choisir votre mot de passe et activer l’espace.', tone: 'rooms' },
+  { id: 'requests', title: 'C’est parti', text: 'Déposez vos demandes et suivez chaque réponse au même endroit.', tone: 'equipment' },
 ];
 
 export const LANDING_FAQ: ReadonlyArray<{ question: string; answer: string }> = [
@@ -86,4 +96,19 @@ export const LANDING_FAQ: ReadonlyArray<{ question: string; answer: string }> = 
     question: 'Comment suivre mes demandes ?',
     answer: 'Chaque demande affiche son statut dans votre espace, et un e-mail vous prévient à chaque décision.',
   },
+];
+
+export interface TeamMember {
+  name: string;
+  roles: [string, ...string[]];
+  /** Portrait dans public/assets/equipe/ ; tant qu'il manque, les initiales s'affichent. */
+  photo: string;
+  tone: ModuleId;
+}
+
+export const LANDING_TEAM: ReadonlyArray<TeamMember> = [
+  { name: 'Manon Lippler', roles: ['Cheffe de projet', 'Designer UI'], photo: '/assets/equipe/manon-lippler.webp', tone: 'grants' },
+  { name: 'Suzanne Kamara', roles: ['Scrum master', 'Designer UX'], photo: '/assets/equipe/suzanne-kamara.webp', tone: 'rooms' },
+  { name: 'Vivien Pain', roles: ['Développeur front-end'], photo: '/assets/equipe/vivien-pain.webp', tone: 'equipment' },
+  { name: 'Wahel Gader', roles: ['Développeur back-end', 'DevOps'], photo: '/assets/equipe/wahel-gader.webp', tone: 'events' },
 ];

@@ -1,4 +1,4 @@
-import { ApiError, publicRequest, request } from './client';
+import { apiFieldErrors, publicRequest, request } from './client';
 import type {
   AdminEquipmentCategory,
   EquipmentCategory,
@@ -9,12 +9,7 @@ import type {
 } from './types';
 
 /** Réglages refusés par le serveur, avec le message de chaque champ. */
-export function settingsFieldErrors(error: unknown): Record<string, string> {
-  if (!(error instanceof ApiError) || error.status !== 422) return {};
-  const errors = (error.data as { errors?: unknown } | undefined)?.errors;
-  if (!errors || typeof errors !== 'object') return {};
-  return Object.fromEntries(Object.entries(errors).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-}
+export const settingsFieldErrors = apiFieldErrors;
 
 export function getRoomSettings(): Promise<RoomSettings> {
   return request<RoomSettings>('/api/admin/salles/settings');

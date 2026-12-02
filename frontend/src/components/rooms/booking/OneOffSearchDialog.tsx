@@ -51,13 +51,18 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
             Tout effacer
           </Button>
           <Button disabled={!isSlotComplete(slot)} onClick={apply}>
-            Voir les salles libres
+            Valider le créneau
           </Button>
         </>
       }
     >
       <div className="space-y-6">
-        <SlotPicker slot={slot} context={context} onChange={(next) => setDraft((current) => ({ ...current, slot: next }))} />
+        <SlotPicker
+          slot={slot}
+          context={context}
+          onChange={(next) => setDraft((current) => ({ ...current, slot: next }))}
+          singleMonth
+        />
         <div>
           <label htmlFor={attendeesId} className={fieldLabelVariants()}>
             Nombre de personnes

@@ -5,11 +5,15 @@ namespace App\Controller;
 use App\Entity\Association;
 use App\Entity\DocumentJustificatif;
 use App\Entity\ExternalEvent;
+use App\Entity\User;
+use App\Exception\AssociationProfileValidationException;
 use App\Repository\AssociationRepository;
 use App\Repository\ExternalEventRepository;
 use App\Repository\ReservationMaterielRepository;
 use App\Repository\ReservationSalleRepository;
 use App\Service\AssociationDeletionService;
+use App\Service\AssociationPhotoService;
+use App\Service\AssociationProfileService;
 use App\Service\AssociationRequestAggregationService;
 use App\Service\AssociationRequestDocumentsNotifier;
 use App\Service\AssociationStatusNotifier;
@@ -43,6 +47,8 @@ final class AssociationAdministrationController extends AbstractController
         private readonly PrivateDocumentStorage $documentStorage,
         private readonly AssociationDeletionService $deletionService,
         private readonly LoggerInterface $logger,
+        private readonly AssociationProfileService $profiles,
+        private readonly AssociationPhotoService $photos,
     ) {
     }
 
@@ -92,6 +98,90 @@ final class AssociationAdministrationController extends AbstractController
         if (!$association) {
             return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
         }
+
+        return $this->json(self::serializeAssociation($association));
+    }
+
+    /**
+     * La mairie corrige l’identité d’une association (nom, adhérents, catégorie) et les
+     * coordonnées de son contact principal. Seuls les champs envoyés sont modifiés.
+     */
+    #[Route('/{id<\d+>}', name: 'admin_association_update', methods: ['PATCH'])]
+    public function update(int $id, Request $request): JsonResponse
+    {
+        $association = $this->associationRepository->find($id);
+        if (!$association) {
+            return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $payload = json_decode($request->getContent(), true);
+        if (!is_array($payload)) {
+            return $this->json(['message' => 'Le corps de la requête est invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $errors = $this->profiles->applyAssociation($association, array_intersect_key($payload, array_flip(['nom', 'nombreMembres', 'categorie'])));
+        $errors += $this->profiles->validate($association);
+
+        if (array_key_exists('contact', $payload)) {
+            $contact = $association->getUsers()->first();
+            if (!is_array($payload['contact'])) {
+                $errors['contact'] = 'Les coordonnées du contact sont invalides.';
+            } elseif (!$contact instanceof User) {
+                $errors['contact'] = 'Cette association n’a pas encore de compte contact.';
+            } else {
+                $contactErrors = $this->profiles->applyContact($contact, array_intersect_key($payload['contact'], array_flip(['prenom', 'nom', 'email', 'telephone'])));
+                foreach ($contactErrors + $this->profiles->validate($contact) as $field => $message) {
+                    $errors['contact.'.$field] = $message;
+                }
+            }
+        }
+
+        try {
+            $this->profiles->assertValid($errors);
+        } catch (AssociationProfileValidationException $exception) {
+            return $this->json(
+                ['message' => $exception->getMessage(), 'errors' => $exception->getErrors()],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
+        $this->entityManager->flush();
+
+        return $this->json(self::serializeAssociation($association));
+    }
+
+    /** La mairie remplace la photo de profil d’une association (mêmes contrôles que pour l’association). */
+    #[Route('/{id<\d+>}/photo', name: 'admin_association_photo_update', methods: ['POST'])]
+    public function updatePhoto(int $id, Request $request): JsonResponse
+    {
+        $association = $this->associationRepository->find($id);
+        if (!$association) {
+            return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $photo = $request->files->get('photo');
+        if (!$photo instanceof UploadedFile) {
+            return $this->json(['message' => 'Choisissez une image.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        try {
+            $this->photos->replace($association, $photo);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->json(self::serializeAssociation($association));
+    }
+
+    #[Route('/{id<\d+>}/photo', name: 'admin_association_photo_delete', methods: ['DELETE'])]
+    public function deletePhoto(int $id): JsonResponse
+    {
+        $association = $this->associationRepository->find($id);
+        if (!$association) {
+            return $this->json(['message' => 'Association introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $this->photos->remove($association);
 
         return $this->json(self::serializeAssociation($association));
     }
@@ -275,7 +365,7 @@ final class AssociationAdministrationController extends AbstractController
                 && (
                     $previousStatus !== $status
                     || $association->getUsers()->exists(
-                        static fn (int $_index, \App\Entity\User $user): bool => !$user->isVerified() && null === $user->getActivationToken()
+                        static fn (int $_index, User $user): bool => !$user->isVerified() && null === $user->getActivationToken()
                     )
                 );
             if ($needsActivationEmail) {
@@ -526,6 +616,7 @@ final class AssociationAdministrationController extends AbstractController
             'id' => $association->getId(),
             'nom' => $association->getNom(),
             'nombreMembres' => $association->getNombreMembres(),
+            'categorie' => $association->getCategorie(),
             // Photo de profil choisie par l’association (chemin public /uploads/associations/…).
             'logoUrl' => $association->getLogoUrl(),
             'statut' => $association->getStatut(),

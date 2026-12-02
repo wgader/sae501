@@ -102,7 +102,7 @@ test.describe('Réservation de matériel', () => {
         await dayButton(page, 4).click();
 
         // Le créneau proposé reste dans les horaires du service : retrait à l'ouverture, restitution à la fermeture.
-        const recap = page.getByRole('complementary').filter({ hasText: 'Récapitulatif' });
+        const recap = page.getByRole('complementary', { name: 'Votre réservation' });
         await expect(recap.getByText(/à 09h00$/)).toBeVisible();
         await expect(recap.getByText(/à 12h00$/)).toBeVisible();
     });

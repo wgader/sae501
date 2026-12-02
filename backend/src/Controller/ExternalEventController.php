@@ -84,32 +84,6 @@ final class ExternalEventController extends AbstractController
         return $this->json($data);
     }
 
-    #[Route('/{id<\d+>}/status', name: 'api_events_external_status', methods: ['PATCH'])]
-    #[Route('/external/{id<\d+>}/status', name: 'api_events_external_status_legacy', methods: ['PATCH'])]
-    #[IsGranted(new \Symfony\Component\ExpressionLanguage\Expression("is_granted('ROLE_ADMIN') or (is_granted('ROLE_MAIRIE') and is_granted('ROLE_GESTION_EVENT'))"))]
-    public function updateStatus(int $id, Request $request): JsonResponse
-    {
-        $event = $this->eventRepository->find($id);
-        if (!$event instanceof ExternalEvent) {
-            return $this->json(['message' => 'Événement introuvable.'], Response::HTTP_NOT_FOUND);
-        }
-
-        $payload = json_decode($request->getContent(), true);
-        $status = is_array($payload) ? ($payload['status'] ?? null) : null;
-
-        if ('VALIDATED' !== $status) {
-            return $this->json(
-                ['message' => 'Le statut demandé est invalide.'],
-                Response::HTTP_UNPROCESSABLE_ENTITY
-            );
-        }
-
-        $event->setStatus($status);
-        $this->entityManager->flush();
-
-        return $this->json($this->serializeEvent($event));
-    }
-
     #[Route('/files/{id<\d+>}', name: 'api_events_external_file_download', methods: ['GET'])]
     #[Route('/external/files/{id<\d+>}', name: 'api_events_external_file_download_legacy', methods: ['GET'])]
     #[IsGranted(new \Symfony\Component\ExpressionLanguage\Expression("is_granted('ROLE_ADMIN') or (is_granted('ROLE_MAIRIE') and is_granted('ROLE_GESTION_EVENT'))"))]

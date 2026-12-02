@@ -17,6 +17,32 @@ class SalleRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<string>
+     */
+    public function findDistinctTypologies(): array
+    {
+        $results = $this->createQueryBuilder('s')
+            ->select('DISTINCT s.typologie')
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_values(array_map(
+            static fn (array $result): string => $result['typologie'],
+            $results,
+        ));
+    }
+
+    public function countByTypologie(string $typologie): int
+    {
+        return (int) $this->createQueryBuilder('s')
+            ->select('COUNT(s.id)')
+            ->andWhere('s.typologie = :typologie')
+            ->setParameter('typologie', $typologie)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
      * @return list<Salle>
      */
     public function findAvailableForCatalog(): array
@@ -62,7 +88,7 @@ class SalleRepository extends ServiceEntityRepository
                 ->setParameter('pmr', true);
         }
 
-        if (!empty($filters['typologie']) && in_array($filters['typologie'], Salle::TYPOLOGIES, true)) {
+        if (!empty($filters['typologie'])) {
             $qb->andWhere('s.typologie = :typologie')
                 ->setParameter('typologie', $filters['typologie']);
         }

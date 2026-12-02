@@ -5,13 +5,17 @@ import {
   IconTelephone,
   IconInfo,
 } from '@/components/ui/icons';
+import CardEditButton from './CardEditButton';
 
 interface AssociationRepresentativeCardProps {
   contact?: AssociationContact | null;
+  /** Ouvre la modification des coordonnées (mairie). */
+  onEdit?: () => void;
 }
 
 export default function AssociationRepresentativeCard({
   contact,
+  onEdit,
 }: AssociationRepresentativeCardProps) {
   const hasPresident = Boolean(contact?.prenom || contact?.nom);
   const fullName = hasPresident ? `${contact?.prenom ?? ''} ${contact?.nom ?? ''}`.trim() : null;
@@ -20,11 +24,12 @@ export default function AssociationRepresentativeCard({
 
   return (
     <article className="rounded-card border border-line bg-white p-6 sm:p-7 shadow-xs">
-      <header className="border-b border-line pb-3">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
-          Représentante et coordonnées
-        </h2>
-      </header>
+      <header className="flex items-center justify-between gap-3 border-b border-line pb-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
+            Représentante et coordonnées
+          </h2>
+          {onEdit && <CardEditButton onClick={onEdit} />}
+        </header>
 
       <dl className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>

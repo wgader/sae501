@@ -1,5 +1,5 @@
-import { request } from './client';
-import type { Salle } from './types';
+import { publicRequest, request } from './client';
+import type { AdminRoomCategory, RoomCategory, Salle } from './types';
 
 export type CreateSalleInput = {
   nom: string;
@@ -7,6 +7,7 @@ export type CreateSalleInput = {
   description?: string;
   capaciteMax: number;
   accesPmr: boolean;
+  typologie: string;
   equipementsInclus: string[];
   image?: File;
 };
@@ -18,6 +19,7 @@ export function createSalle(input: CreateSalleInput): Promise<Salle> {
   body.append('description', input.description || '');
   body.append('capaciteMax', String(input.capaciteMax));
   body.append('accesPmr', String(input.accesPmr));
+  body.append('typologie', input.typologie);
   body.append('equipementsInclus', JSON.stringify(input.equipementsInclus));
   if (input.image) body.append('image', input.image);
 
@@ -65,4 +67,30 @@ export function archiveSalle(id: number): Promise<Salle> {
   return request<Salle>(`/api/admin/salles/${id}`, {
     method: 'DELETE',
   });
+}
+
+export function getRoomCategories(): Promise<RoomCategory[]> {
+  return publicRequest<RoomCategory[]>('/api/rooms/categories');
+}
+
+export function getAdminRoomCategories(): Promise<AdminRoomCategory[]> {
+  return request<AdminRoomCategory[]>('/api/admin/salles/categories');
+}
+
+export function createRoomCategory(label: string): Promise<AdminRoomCategory> {
+  return request<AdminRoomCategory>('/api/admin/salles/categories', {
+    method: 'POST',
+    body: JSON.stringify({ label }),
+  });
+}
+
+export function renameRoomCategory(id: number, label: string): Promise<AdminRoomCategory> {
+  return request<AdminRoomCategory>(`/api/admin/salles/categories/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ label }),
+  });
+}
+
+export function deleteRoomCategory(id: number): Promise<void> {
+  return request<void>(`/api/admin/salles/categories/${id}`, { method: 'DELETE' });
 }

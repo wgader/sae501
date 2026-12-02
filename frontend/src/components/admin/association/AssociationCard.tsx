@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { type Association } from '@/lib/api';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { routes } from '@/lib/routes';
+import AdminListCard from '@/components/admin/AdminListCard';
 
 interface AssociationCardProps {
   association: Association;
@@ -25,13 +25,12 @@ export default function AssociationCard({
     : null;
 
   return (
-    <Link
+    <AdminListCard
       href={routes.adminRegistration(association.id)}
-      className={`group flex items-center justify-between gap-4 rounded-card border border-line bg-white shadow-xs transition-all duration-200 hover:border-primary/40 hover:shadow-md ${
-        compact ? 'p-4' : 'p-5 sm:p-6'
-      } ${className}`}
+      compact={compact}
+      className={className}
     >
-      <span className="min-w-0 flex-1">
+      <>
         <span className="block text-body sm:text-base font-bold uppercase tracking-tight text-ink group-hover:text-primary transition-colors">
           {association.nom}
         </span>
@@ -62,20 +61,7 @@ export default function AssociationCard({
             </span>
           )}
         </span>
-      </span>
-
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-ink transition-transform duration-200 group-hover:translate-x-1 group-hover:text-primary">
-        <svg
-          className="h-5 w-5"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2.5}
-          aria-hidden="true"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-        </svg>
-      </span>
-    </Link>
+      </>
+    </AdminListCard>
   );
 }

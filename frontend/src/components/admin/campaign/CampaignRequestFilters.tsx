@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { cva } from 'class-variance-authority';
+import AdminStatusFilterTabs, { type AdminStatusFilterTab } from '@/components/admin/AdminStatusFilterTabs';
 import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
 import type { CampaignRequestStatus } from '@/lib/api/types';
 
@@ -22,57 +22,31 @@ interface CampaignRequestFiltersProps {
 }
 
 const STATUS_TABS: { value: CampaignRequestStatusFilter; label: string }[] = [
-  { value: 'pending', label: 'À traiter' },
-  { value: 'conflict', label: 'En conflit' },
-  { value: 'accepted', label: 'Acceptées' },
-  { value: 'refused', label: 'Refusées' },
-  { value: 'all', label: 'Toutes' },
+  { value: 'pending', label: 'EN ATTENTE' },
+  { value: 'conflict', label: 'EN CONFLIT' },
+  { value: 'accepted', label: 'ACCEPTÉ' },
+  { value: 'refused', label: 'REFUSÉ' },
+  { value: 'all', label: 'TOUTES' },
 ];
-
-const statusTabVariants = cva(
-  'inline-flex shrink-0 items-center gap-2 rounded-pill border px-4 py-2 text-meta font-bold transition-colors',
-  {
-    variants: {
-      active: {
-        true: 'border-primary bg-primary text-white',
-        false: 'border-line bg-white text-ink hover:bg-paper',
-      },
-    },
-  },
-);
-
-const countVariants = cva('rounded-pill px-2 py-0.5 text-caption', {
-  variants: {
-    active: {
-      true: 'bg-white/20 text-white',
-      false: 'bg-paper text-muted',
-    },
-  },
-});
 
 export default function CampaignRequestFilters({ values, counts, salles, onChange, withConflicts = true }: CampaignRequestFiltersProps) {
   const salleId = useId();
   const searchId = useId();
+  const statusTabs: AdminStatusFilterTab<CampaignRequestStatusFilter>[] = STATUS_TABS
+    .filter((tab) => withConflicts || tab.value !== 'conflict')
+    .map((tab) => ({
+      ...tab,
+      count: counts[tab.value],
+    }));
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Filtrer par décision" className="flex flex-wrap gap-2">
-        {STATUS_TABS.filter((tab) => withConflicts || tab.value !== 'conflict').map((tab) => {
-          const active = values.status === tab.value;
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onChange({ ...values, status: tab.value })}
-              className={statusTabVariants({ active })}
-            >
-              {tab.label}
-              <span className={countVariants({ active })}>{counts[tab.value]}</span>
-            </button>
-          );
-        })}
-      </div>
+      <AdminStatusFilterTabs
+        activeTab={values.status}
+        onTabChange={(status) => onChange({ ...values, status })}
+        tabs={statusTabs}
+        ariaLabel="Filtrer par décision"
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

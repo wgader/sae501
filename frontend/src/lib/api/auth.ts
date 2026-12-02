@@ -1,5 +1,5 @@
 import { accountRequest, apiFetch, ApiError, requestBlob } from './client';
-import { clearSessions, storeSession, updateSessionLogo, type SessionKind, type SessionUser } from '@/lib/session';
+import { clearSessions, storeSession, updateSessionIdentity, updateSessionLogo, type SessionKind, type SessionUser } from '@/lib/session';
 import type { ExternalEventFile } from './evenements';
 import type {
   AccountProfile,
@@ -18,11 +18,17 @@ export function getAccountProfile(): Promise<AccountProfile> {
   );
 }
 
-export function updateAccountProfile(payload: {
+export async function updateAccountProfile(payload: {
   email?: string;
   telephone?: string | null;
+  prenom?: string;
+  nom?: string;
+  /** Champs de l'association, réservés aux comptes association. */
+  nomAssociation?: string;
+  nombreMembres?: number | null;
+  categorie?: string | null;
 }): Promise<AccountProfile> {
-  return accountRequest<AccountProfile>(
+  const profile = await accountRequest<AccountProfile>(
     '/api/account/profile',
     {
       method: 'PATCH',
@@ -30,6 +36,8 @@ export function updateAccountProfile(payload: {
     },
     'Impossible de mettre à jour le profil.',
   );
+  updateSessionIdentity(profile);
+  return profile;
 }
 
 export function getAssociationRequests(filters?: {

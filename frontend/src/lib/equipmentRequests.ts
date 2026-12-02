@@ -1,10 +1,13 @@
 import type { AdminEquipmentReservation, AssociationStatus } from '@/lib/api';
+import { mapRequestStatus, requestStatusToAssociationStatus, REQUEST_STATUS_LABELS } from '@/lib/requestStatus';
 
-/** Badge d’une demande : couleur selon l’avancement, libellé réel du statut. */
+/** Badge d’une demande : statut ramené à l’un des trois états communs. */
 export function requestStatusBadge(statut: AdminEquipmentReservation['statut']): { status: AssociationStatus; label: string } {
-  if (statut === 'Validée' || statut === 'Clôturée') return { status: 'VALIDATED', label: statut };
-  if (statut === 'Refusée') return { status: 'REFUSED', label: statut };
-  return { status: 'PENDING_VALIDATION', label: statut };
+  const requestStatus = mapRequestStatus(statut);
+  return {
+    status: requestStatusToAssociationStatus(requestStatus),
+    label: REQUEST_STATUS_LABELS[requestStatus],
+  };
 }
 
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });

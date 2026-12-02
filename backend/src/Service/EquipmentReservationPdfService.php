@@ -25,6 +25,7 @@ final class EquipmentReservationPdfService
         private readonly Environment $twig,
         #[Autowire('%app.pdf_logo_path%')]
         private readonly string $logoPath,
+        #[Autowire(service: 'cache.equipment_reservation_pdf')]
         private readonly CacheInterface $pdfCache,
         #[Autowire('%kernel.cache_dir%/dompdf')]
         private readonly string $fontCacheDirectory,

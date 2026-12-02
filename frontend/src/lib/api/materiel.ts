@@ -76,11 +76,11 @@ export function getAdminEquipmentReservation(id: number): Promise<AdminEquipment
 export function updateAdminEquipmentReservationStatus(
   id: number,
   status: 'Validée' | 'Refusée',
-  noteInterne?: string,
+  message?: string,
 ): Promise<AdminEquipmentReservation> {
   return request<AdminEquipmentReservation>(`/api/admin/equipment/reservations/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ status, noteInterne }),
+    body: JSON.stringify({ status, message }),
   });
 }
 
