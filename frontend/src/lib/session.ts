@@ -78,6 +78,18 @@ export function updateSessionLogo(logoUrl: string | null): void {
   if (session) storeSession(session.kind, { ...session.user, logoUrl });
 }
 
+/** Garde la session en phase avec le profil modifié : nom affiché, nom de l'association. */
+export function updateSessionIdentity(identity: { prenom: string | null; nom: string | null; nomAssociation?: string | null }): void {
+  const session = readSession();
+  if (!session) return;
+  storeSession(session.kind, {
+    ...session.user,
+    prenom: identity.prenom ?? session.user.prenom,
+    nom: identity.nom ?? session.user.nom,
+    nomAssociation: identity.nomAssociation ?? session.user.nomAssociation,
+  });
+}
+
 export function clearSessions(): void {
   localStorage.removeItem(SESSION_KEY);
   LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));

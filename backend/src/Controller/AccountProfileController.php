@@ -3,7 +3,8 @@
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Repository\UserRepository;
+use App\Exception\AssociationProfileValidationException;
+use App\Service\AssociationProfileService;
 use App\Service\ImageStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -13,7 +14,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Route('/api/account/profile')]
 final class AccountProfileController extends AbstractController
@@ -26,13 +26,16 @@ final class AccountProfileController extends AbstractController
         return $this->json(self::serializeProfile($user));
     }
 
+    /**
+     * Le titulaire du compte modifie ses coordonnées ; un membre d’association modifie aussi
+     * l’identité de son association (nom, adhérents, catégorie).
+     */
     #[Route('', name: 'account_profile_update', methods: ['PATCH'])]
     public function update(
         Request $request,
         #[CurrentUser] User $user,
-        UserRepository $userRepository,
+        AssociationProfileService $profiles,
         EntityManagerInterface $entityManager,
-        ValidatorInterface $validator,
     ): JsonResponse {
         $payload = json_decode($request->getContent(), true);
 
@@ -43,46 +46,32 @@ final class AccountProfileController extends AbstractController
             );
         }
 
-        $errors = [];
+        $associationFields = array_intersect_key($payload, array_flip(['nomAssociation', 'nombreMembres', 'categorie']));
+        $association = $user->getAssociation();
+        if ([] !== $associationFields && null === $association) {
+            return $this->json(['message' => 'Votre compte n’est rattaché à aucune association.'], Response::HTTP_FORBIDDEN);
+        }
 
-        if (array_key_exists('email', $payload)) {
-            if (!is_string($payload['email']) || '' === trim($payload['email'])) {
-                $errors['email'] = "L'adresse email est obligatoire.";
-            } else {
-                $user->setEmail(trim($payload['email']));
+        // Le nom de l’association arrive sous « nomAssociation » pour ne pas se confondre avec celui du titulaire.
+        if (array_key_exists('nomAssociation', $associationFields)) {
+            $associationFields['nom'] = $associationFields['nomAssociation'];
+            unset($associationFields['nomAssociation']);
+        }
+
+        $errors = $profiles->applyContact($user, array_intersect_key($payload, array_flip(['prenom', 'nom', 'email', 'telephone'])));
+        $errors += $profiles->validate($user);
+        if (null !== $association) {
+            $associationErrors = $profiles->applyAssociation($association, $associationFields) + $profiles->validate($association);
+            foreach ($associationErrors as $field => $message) {
+                $errors['nom' === $field ? 'nomAssociation' : $field] = $message;
             }
         }
 
-        if (array_key_exists('telephone', $payload)) {
-            if (null !== $payload['telephone'] && !is_string($payload['telephone'])) {
-                $errors['telephone'] = 'Le numéro de téléphone est invalide.';
-            } else {
-                $telephone = is_string($payload['telephone']) ? trim($payload['telephone']) : null;
-                $user->setTelephone('' === $telephone ? null : $telephone);
-            }
-        }
-
-        if ([] !== $errors) {
+        try {
+            $profiles->assertValid($errors);
+        } catch (AssociationProfileValidationException $exception) {
             return $this->json(
-                ['message' => 'Données invalides.', 'errors' => $errors],
-                Response::HTTP_UNPROCESSABLE_ENTITY,
-            );
-        }
-
-        if ($userRepository->emailBelongsToAnotherUser($user->getEmail() ?? '', $user->getId())) {
-            return $this->json(
-                ['message' => 'Cette adresse email est déjà utilisée.', 'errors' => ['email' => 'Cette adresse email est déjà utilisée.']],
-                Response::HTTP_CONFLICT,
-            );
-        }
-
-        foreach ($validator->validate($user) as $violation) {
-            $errors[$violation->getPropertyPath()] = $violation->getMessage();
-        }
-
-        if ([] !== $errors) {
-            return $this->json(
-                ['message' => 'Données invalides.', 'errors' => $errors],
+                ['message' => $exception->getMessage(), 'errors' => $exception->getErrors()],
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             );
         }
@@ -151,7 +140,7 @@ final class AccountProfileController extends AbstractController
     }
 
     /**
-     * @return array{ id: int|null, email: string|null, telephone: string|null, nom: string|null, prenom: string|null, nomAssociation: string|null, logoUrl: string|null, typeCompte: string|null, moduleSubventionActif: bool|null, moduleMaterielActif: bool|null, moduleSalleActif: bool|null, moduleEvenementActif: bool|null }
+     * @return array{ id: int|null, email: string|null, telephone: string|null, nom: string|null, prenom: string|null, nomAssociation: string|null, nombreMembres: int|null, categorie: string|null, logoUrl: string|null, typeCompte: string|null, moduleSubventionActif: bool|null, moduleMaterielActif: bool|null, moduleSalleActif: bool|null, moduleEvenementActif: bool|null }
      */
     private static function serializeProfile(User $user): array
     {
@@ -162,6 +151,8 @@ final class AccountProfileController extends AbstractController
             'nom' => $user->getNom(),
             'prenom' => $user->getPrenom(),
             'nomAssociation' => $user->getAssociation()?->getNom(),
+            'nombreMembres' => $user->getAssociation()?->getNombreMembres(),
+            'categorie' => $user->getAssociation()?->getCategorie(),
             'logoUrl' => $user->getAssociation()?->getLogoUrl(),
             'typeCompte' => $user->getTypeCompte(),
             'moduleSubventionActif' => $user->getAssociation()?->isModuleSubventionActif(),

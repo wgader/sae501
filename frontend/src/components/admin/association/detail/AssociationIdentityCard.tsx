@@ -8,12 +8,15 @@ import {
   IconCategorie,
   IconAssociation,
 } from '@/components/ui/icons';
+import CardEditButton from './CardEditButton';
 
 interface AssociationIdentityCardProps {
   association: Association;
+  /** Ouvre la modification de l'identité (mairie). */
+  onEdit?: () => void;
 }
 
-export default function AssociationIdentityCard({ association }: AssociationIdentityCardProps) {
+export default function AssociationIdentityCard({ association, onEdit }: AssociationIdentityCardProps) {
   const [imageError, setImageError] = useState(false);
   const imageUrl = getMediaUrl(association.logoUrl);
 
@@ -52,10 +55,11 @@ export default function AssociationIdentityCard({ association }: AssociationIden
       </figure>
 
       <section className="p-6 sm:p-7">
-        <header className="border-b border-line pb-3">
+        <header className="flex items-center justify-between gap-3 border-b border-line pb-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
             Identité de l’association
           </h2>
+          {onEdit && <CardEditButton onClick={onEdit} />}
         </header>
 
         <dl className="mt-5 space-y-4">

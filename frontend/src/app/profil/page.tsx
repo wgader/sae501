@@ -3,15 +3,34 @@
 import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import FormField from '@/components/ui/FormField';
 import Button from '@/components/ui/Button';
-import { ApiError, AccountProfile, getAccountProfile, updateAccountProfile } from '@/lib/api';
+import { ApiError, AccountProfile, apiFieldErrors, getAccountProfile, updateAccountProfile } from '@/lib/api';
 import ProfilePhoto from '@/components/profile/ProfilePhoto';
+import AssociationIdentityFields from '@/components/shared/AssociationIdentityFields';
+import { identityPayload, type AssociationIdentityForm } from '@/lib/associationCategories';
 import { subscribeSession } from '@/lib/session';
 import { getStoredAssociationName, getAssociationInitials, getStoredUserName, getUserInitials, getPersonInitials } from '@/lib/authUtils';
 
 type ProfileForm = {
+  prenom: string;
+  nom: string;
   email: string;
   telephone: string;
 };
+
+const EMPTY_FORM: ProfileForm = { prenom: '', nom: '', email: '', telephone: '' };
+const EMPTY_IDENTITY: AssociationIdentityForm = { nom: '', nombreMembres: '', categorie: '' };
+
+function toForm(profile: AccountProfile): ProfileForm {
+  return { prenom: profile.prenom ?? '', nom: profile.nom ?? '', email: profile.email ?? '', telephone: profile.telephone ?? '' };
+}
+
+function toIdentity(profile: AccountProfile): AssociationIdentityForm {
+  return {
+    nom: profile.nomAssociation ?? '',
+    nombreMembres: profile.nombreMembres ? String(profile.nombreMembres) : '',
+    categorie: profile.categorie ?? '',
+  };
+}
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -19,7 +38,9 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 export default function ProfilPage() {
   const [profile, setProfile] = useState<AccountProfile | null>(null);
-  const [form, setForm] = useState<ProfileForm>({ email: '', telephone: '' });
+  const [form, setForm] = useState<ProfileForm>(EMPTY_FORM);
+  const [identity, setIdentity] = useState<AssociationIdentityForm>(EMPTY_IDENTITY);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +59,8 @@ export default function ProfilPage() {
       .then((data) => {
         if (!isMounted) return;
         setProfile(data);
-        setForm({ email: data.email ?? '', telephone: data.telephone ?? '' });
+        setForm(toForm(data));
+        setIdentity(toIdentity(data));
       })
       .catch((requestError: unknown) => {
         if (isMounted) setError(getErrorMessage(requestError, 'Impossible de charger votre profil.'));
@@ -52,27 +74,49 @@ export default function ProfilPage() {
     };
   }, []);
 
-  function updateField(field: keyof ProfileForm, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
+  function clearMessages() {
     setError('');
     setSuccess('');
   }
 
+  function updateField(field: keyof ProfileForm, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    clearMessages();
+  }
+
+  function updateIdentity(field: keyof AssociationIdentityForm, value: string) {
+    setIdentity((current) => ({ ...current, [field]: value }));
+    clearMessages();
+  }
+
+  const isAssociation = profile?.typeCompte === 'association';
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError('');
-    setSuccess('');
+    clearMessages();
+    setFieldErrors({});
     setIsSaving(true);
 
     try {
+      // L'identité de l'association n'est envoyée que par un compte association.
+      const association = isAssociation ? identityPayload(identity) : null;
       const updatedProfile = await updateAccountProfile({
+        prenom: form.prenom.trim(),
+        nom: form.nom.trim(),
         email: form.email.trim(),
         telephone: form.telephone.trim() || null,
+        ...(association && {
+          nomAssociation: association.nom,
+          nombreMembres: association.nombreMembres,
+          categorie: association.categorie,
+        }),
       });
       setProfile(updatedProfile);
-      setForm({ email: updatedProfile.email ?? '', telephone: updatedProfile.telephone ?? '' });
+      setForm(toForm(updatedProfile));
+      setIdentity(toIdentity(updatedProfile));
       setSuccess('Vos informations ont bien été mises à jour.');
     } catch (requestError: unknown) {
+      setFieldErrors(apiFieldErrors(requestError));
       setError(getErrorMessage(requestError, 'Impossible de mettre à jour votre profil.'));
     } finally {
       setIsSaving(false);
@@ -93,7 +137,7 @@ export default function ProfilPage() {
         <div className="mx-auto max-w-328">
           <header>
             <h1 className="mt-2 text-3xl font-black leading-tight tracking-display text-black sm:text-4xl">Mon profil</h1>
-            <p className="mt-3 text-body-sm text-muted">Gérez les coordonnées et les accès associés à votre compte.</p>
+            <p className="mt-3 text-body-sm text-muted">Gérez votre association, vos coordonnées et les accès associés à votre compte.</p>
           </header>
 
           <div className="mt-8 grid gap-8 lg:grid-cols-5 lg:gap-10">
@@ -119,7 +163,7 @@ export default function ProfilPage() {
             <section aria-labelledby="profile-form" className="min-w-0 lg:col-span-3">
               <div className="border-b border-line pb-5">
                 <div>
-                  <p className="text-label font-bold uppercase tracking-section text-primary">Informations personnelles</p>
+                  <p className="text-label font-bold uppercase tracking-section text-primary">Informations du compte</p>
                   <h2 id="profile-form" className="mt-2 text-2xl font-bold text-black">Modifier votre profil</h2>
                 </div>
               </div>
@@ -128,6 +172,34 @@ export default function ProfilPage() {
                 <p className="mt-8 text-sm text-muted" role="status">Chargement de votre profil…</p>
               ) : (
                 <form method="post" className="mt-8 flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
+                  {isAssociation && (
+                    <fieldset className="flex flex-col gap-6 border-b border-line pb-8">
+                      <legend className="mb-6 text-label font-bold uppercase tracking-section text-primary">Mon association</legend>
+                      <AssociationIdentityFields
+                        value={identity}
+                        errors={{ nom: fieldErrors.nomAssociation, nombreMembres: fieldErrors.nombreMembres, categorie: fieldErrors.categorie }}
+                        onChange={updateIdentity}
+                      />
+                    </fieldset>
+                  )}
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <FormField
+                      label="Prénom"
+                      name="prenom"
+                      autoComplete="given-name"
+                      value={form.prenom}
+                      error={fieldErrors.prenom}
+                      onChange={(event) => updateField('prenom', event.target.value)}
+                    />
+                    <FormField
+                      label="Nom"
+                      name="nom"
+                      autoComplete="family-name"
+                      value={form.nom}
+                      error={fieldErrors.nom}
+                      onChange={(event) => updateField('nom', event.target.value)}
+                    />
+                  </div>
                   <FormField
                     label="Numéro de téléphone"
                     name="telephone"
@@ -135,6 +207,8 @@ export default function ProfilPage() {
                     autoComplete="tel"
                     placeholder="05 XX XX XX XX"
                     value={form.telephone}
+                    error={fieldErrors.telephone}
+                    required={false}
                     onChange={(event) => updateField('telephone', event.target.value)}
                   />
                   <FormField
@@ -144,6 +218,7 @@ export default function ProfilPage() {
                     autoComplete="email"
                     placeholder="monadresse@domaine.fr"
                     value={form.email}
+                    error={fieldErrors.email}
                     onChange={(event) => updateField('email', event.target.value)}
                     required
                   />
