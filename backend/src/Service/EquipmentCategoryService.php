@@ -9,6 +9,8 @@ use App\Exception\EquipmentCategoryInUseException;
 use App\Exception\SettingsValidationException;
 use App\Repository\EquipmentCategoryRepository;
 use App\Repository\MaterielRepository;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\String\Slugger\SluggerInterface;
 
@@ -35,6 +37,7 @@ class EquipmentCategoryService
         private readonly EquipmentCategoryRepository $repository,
         private readonly MaterielRepository $materielRepository,
         private readonly EntityManagerInterface $entityManager,
+        private readonly Connection $connection,
         private readonly SluggerInterface $slugger,
     ) {
     }
@@ -56,9 +59,14 @@ class EquipmentCategoryService
             $defaults[$code] ??= mb_convert_case(str_replace('-', ' ', $code), MB_CASE_TITLE);
         }
         foreach ($defaults as $code => $label) {
-            $this->entityManager->persist(new EquipmentCategory($code, $label));
+            // Plusieurs appels (GET catalogue et ajout depuis les réglages) peuvent initialiser
+            // le catalogue simultanément : une catégorie déjà créée par l'autre appel est ignorée.
+            // (Équivalent portable d'INSERT IGNORE, que SQLite, utilisé par les tests, refuse.)
+            try {
+                $this->connection->insert('equipment_category', ['code' => $code, 'label' => $label]);
+            } catch (UniqueConstraintViolationException) {
+            }
         }
-        $this->entityManager->flush();
 
         return $this->repository->findAllOrdered();
     }

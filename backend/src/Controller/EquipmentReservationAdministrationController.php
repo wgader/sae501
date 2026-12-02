@@ -71,12 +71,16 @@ final class EquipmentReservationAdministrationController extends AbstractControl
         if (!is_string($status)) {
             return $this->json(['message' => 'Le statut est obligatoire.'], Response::HTTP_BAD_REQUEST);
         }
-        $noteInterne = isset($payload['noteInterne']) && is_string($payload['noteInterne'])
-            ? trim($payload['noteInterne'])
+        if (array_key_exists('message', $payload) && !is_string($payload['message'])) {
+            return $this->json(['message' => 'Le message doit être une chaîne de caractères.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        // Déjà vérifié : s'il est présent, le message est une chaîne.
+        $message = isset($payload['message'])
+            ? trim($payload['message'])
             : null;
 
         try {
-            $updated = $this->administrationService->updateStatus($reservation, $status, $noteInterne);
+            $updated = $this->administrationService->updateStatus($reservation, $status, $message);
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (\DomainException $exception) {
@@ -104,6 +108,7 @@ final class EquipmentReservationAdministrationController extends AbstractControl
             'createdAt' => $reservation->getCreatedAt()?->format(\DateTimeInterface::ATOM),
             'updatedAt' => $reservation->getUpdatedAt()?->format(\DateTimeInterface::ATOM),
             'noteInterne' => $reservation->getNoteInterne(),
+            'observations' => $reservation->getObservations(),
             'association' => [
                 'id' => $association?->getId(),
                 'nom' => $association?->getNom(),

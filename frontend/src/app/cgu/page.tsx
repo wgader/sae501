@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import LandingContainer from '@/components/landing/ui/LandingContainer';
-import LandingFooter from '@/components/landing/LandingFooter';
 import Notice from '@/components/ui/Notice';
 import { getPublicLegal } from '@/lib/api';
 import type { LegalContent } from '@/lib/api/types';
@@ -76,7 +75,6 @@ export default function CguPage() {
         </LandingContainer>
       </main>
 
-      <LandingFooter />
     </div>
   );
 }

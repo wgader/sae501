@@ -38,7 +38,7 @@ type ReasonDialogState = { intent: ReasonIntent; request: CampaignRequest } | nu
 type View = 'planning' | 'list';
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'planning', label: 'Planning' },
+  { value: 'planning', label: 'Semaine' },
   { value: 'list', label: 'Liste' },
 ];
 

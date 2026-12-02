@@ -2,15 +2,16 @@ import type { HTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import type { AssociationStatus } from '@/lib/api';
+import { REQUEST_STATUS_STYLES } from '@/lib/requestStatus';
 
 export const statusBadgeVariants = cva(
   'inline-block rounded-pill font-bold transition-colors',
   {
     variants: {
       status: {
-        PENDING_VALIDATION: 'bg-accent text-ink',
-        VALIDATED: 'bg-primary-soft text-primary',
-        REFUSED: 'bg-danger/10 text-danger',
+        PENDING_VALIDATION: REQUEST_STATUS_STYLES.pending,
+        VALIDATED: REQUEST_STATUS_STYLES.validated,
+        REFUSED: REQUEST_STATUS_STYLES.refused,
         SUSPENDED: 'bg-amber-100 text-amber-900',
       },
       size: {
@@ -27,7 +28,7 @@ export const statusBadgeVariants = cva(
 
 export const STATUS_BADGE_DEFAULT_LABELS: Record<AssociationStatus, string> = {
   PENDING_VALIDATION: 'En attente',
-  VALIDATED: 'Accepté',
+  VALIDATED: 'Validé',
   REFUSED: 'Refusé',
   SUSPENDED: 'Suspendu',
 };

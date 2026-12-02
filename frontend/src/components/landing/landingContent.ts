@@ -1,8 +1,6 @@
 import type { ComponentType } from 'react';
 import { IconEvenement, IconMateriel, IconSalle, IconSubvention, type IconProps } from '@/components/ui/icons';
 
-export const CITY_WEBSITE_URL = 'https://www.ville-feytiat.fr';
-
 export const LANDING_ANCHORS = {
   modules: 'modules',
   steps: 'etapes',

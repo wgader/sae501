@@ -20,12 +20,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 class Salle
 {
-    public const TYPOLOGIES = [
-        'gymnase',
-        'salle_polyvalente',
-        'salle_reunion',
-    ];
-
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -74,10 +68,6 @@ class Salle
     #[ORM\Column(type: Types::FLOAT, nullable: true)]
     private ?float $longitude = null;
 
-    #[Assert\Choice(
-        choices: self::TYPOLOGIES,
-        message: 'La typologie sélectionnée est invalide.'
-    )]
     #[ORM\Column(length: 50, options: ['default' => 'salle_polyvalente'])]
     private string $typologie = 'salle_polyvalente';
 

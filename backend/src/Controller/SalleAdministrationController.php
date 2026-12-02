@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Salle;
 use App\Service\AddressGeocoder;
 use App\Service\ImageStorage;
+use App\Service\RoomCategoryService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -24,6 +25,7 @@ final class SalleAdministrationController extends AbstractController
         private readonly EntityManagerInterface $entityManager,
         private readonly ImageStorage $imageStorage,
         private readonly AddressGeocoder $addressGeocoder,
+        private readonly RoomCategoryService $roomCategories,
     ) {
     }
 
@@ -71,8 +73,8 @@ final class SalleAdministrationController extends AbstractController
 
         [$latitude, $longitude] = $this->parseCoordinates($payload, $errors);
 
-        $typologie = $payload['typologie'] ?? 'salle_polyvalente';
-        if (!is_string($typologie) || !in_array($typologie, Salle::TYPOLOGIES, true)) {
+        $typologie = $payload['typologie'] ?? $this->roomCategories->defaultCode();
+        if (!is_string($typologie) || !$this->roomCategories->exists($typologie)) {
             $errors['typologie'] = 'Typologie de salle invalide.';
         }
 
@@ -184,7 +186,7 @@ final class SalleAdministrationController extends AbstractController
         }
 
         if (array_key_exists('typologie', $payload)
-            && (!is_string($payload['typologie']) || !in_array($payload['typologie'], Salle::TYPOLOGIES, true))
+            && (!is_string($payload['typologie']) || !$this->roomCategories->exists($payload['typologie']))
         ) {
             $errors['typologie'] = 'Typologie de salle invalide.';
         }

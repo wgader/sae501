@@ -8,8 +8,7 @@ import OneOffRoomView from '@/components/rooms/booking/OneOffRoomView';
 import OneOffSearchDialog, { type OneOffSearch } from '@/components/rooms/booking/OneOffSearchDialog';
 import RoomCampaignNotice from '@/components/rooms/RoomCampaignNotice';
 import RoomCatalogCard from '@/components/rooms/RoomCatalogCard';
-import RoomFiltersSidebar from '@/components/rooms/RoomFiltersSidebar';
-import RoomMapFiltersSidebar from '@/components/rooms/RoomMapFiltersSidebar';
+import RoomFiltersDialog from '@/components/rooms/RoomFiltersDialog';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
 import { IconSearch } from '@/components/ui/icons';
@@ -55,9 +54,12 @@ export default function OneOffBookingPage() {
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomsFailed, setRoomsFailed] = useState(false);
   const [search, setSearch] = useState(EMPTY_SEARCH);
+  const [hasSearched, setHasSearched] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_ROOM_FILTERS);
+  const [draftFilters, setDraftFilters] = useState(DEFAULT_ROOM_FILTERS);
   const [viewMode, setViewMode] = useState<CatalogViewMode>('grid');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [chosenRoom, setChosenRoom] = useState<PublicRoom | null>(null);
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export default function OneOffBookingPage() {
     };
   }, []);
 
-  const searchedSlot = isSlotComplete(search.slot) ? search.slot : null;
+  const searchedSlot = hasSearched && isSlotComplete(search.slot) ? search.slot : null;
   const availability = useRoomSlotAvailability(rooms, searchedSlot);
 
   const context = useMemo<AvailabilityContext | null>(
@@ -87,18 +89,24 @@ export default function OneOffBookingPage() {
   );
 
   const candidateRooms = useMemo(
-    () =>
-      rooms.filter((room) => {
+    () => {
+      if (!hasSearched) return [];
+      return rooms.filter((room) => {
         const fitsAttendees = search.attendees === '' || room.capaciteMax >= search.attendees;
         const isFree = !searchedSlot || (availability.availableRoomIds?.has(room.id) ?? false);
         return fitsAttendees && isFree;
-      }),
-    [rooms, search.attendees, searchedSlot, availability.availableRoomIds],
+      });
+    },
+    [hasSearched, rooms, search.attendees, searchedSlot, availability.availableRoomIds],
   );
 
   const visibleRooms = useMemo(
     () => candidateRooms.filter((room) => matchesRoomFilters(room, filters)),
     [candidateRooms, filters],
+  );
+  const matchingDraftCount = useMemo(
+    () => candidateRooms.filter((room) => matchesRoomFilters(room, draftFilters)).length,
+    [candidateRooms, draftFilters],
   );
 
   const chooseRoom = (room: PublicRoom) => {
@@ -132,9 +140,9 @@ export default function OneOffBookingPage() {
   const showCampaignNotice = campaignState !== null && (campaignState.active || campaignState.campaign?.status === 'PROGRAMMED');
   // Pendant une campagne, la page reste ouverte : seuls ses jours sont grisés dans le calendrier.
   const canSearch = !moduleForbidden && context !== null;
-  const isLoadingList = loadingRooms || availability.loading;
+  const isLoadingList = hasSearched && (loadingRooms || availability.loading);
   const plural = visibleRooms.length > 1 ? 's' : '';
-  const countLabel = searchedSlot ? `${visibleRooms.length} salle${plural} libre${plural}` : `${visibleRooms.length} salle${plural}`;
+  const countLabel = `${visibleRooms.length} salle${plural} libre${plural}`;
   const activeFilters = countActiveRoomFilters(filters);
 
   const datesLabel = searchedSlot
@@ -176,182 +184,202 @@ export default function OneOffBookingPage() {
 
         {(rulesFailed || roomsFailed) && <Notice tone="danger">Impossible de charger les salles municipales. Veuillez réessayer.</Notice>}
 
-        {/* Barre de recherche créneau + Toggle Grille / Carte */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col gap-3">
           <button
             type="button"
             disabled={!canSearch}
             onClick={() => setIsSearchOpen(true)}
+            aria-label={hasSearched ? 'Modifier le créneau de recherche' : 'Sélectionner un créneau pour rechercher'}
             className="flex w-full flex-1 cursor-pointer items-center gap-2 rounded-card border border-line bg-white p-2 text-left shadow-card transition-shadow hover:shadow-panel disabled:cursor-not-allowed disabled:opacity-60 sm:rounded-pill"
           >
             <span className="grid min-w-0 flex-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {segments.map((segment) => (
+              {hasSearched ? segments.map((segment) => (
                 <span key={segment.label} className="min-w-0 px-4 py-2 sm:px-5">
                   <span className="block text-label font-bold uppercase tracking-label text-muted">{segment.label}</span>
                   <span className="mt-0.5 block truncate text-body-sm font-bold text-ink">{segment.value}</span>
                 </span>
-              ))}
+              )) : (
+                <span className="flex min-h-16 items-center px-4 py-2 text-body-sm font-semibold text-muted sm:px-5">
+                  Veuillez sélectionner un créneau pour commencer
+                </span>
+              )}
             </span>
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-primary text-white">
               <IconSearch className="h-5 w-5" />
-              <span className="sr-only">Rechercher</span>
+              <span className="sr-only">{hasSearched ? 'Modifier la recherche' : 'Rechercher'}</span>
             </span>
           </button>
 
-          {/* Sélecteur de vue Grille/Liste vs Carte (Scénario 4) */}
-          <div
-            role="group"
-            aria-label="Mode d'affichage du catalogue"
-            className="inline-flex self-start rounded-pill border border-line bg-paper p-1 lg:self-auto"
-          >
-            <button
-              type="button"
-              aria-pressed={viewMode === 'grid'}
-              onClick={() => setViewMode('grid')}
-              className={`flex cursor-pointer items-center gap-2 rounded-pill px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'text-muted hover:text-ink'
-              }`}
+          <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setDraftFilters(filters);
+                setIsFiltersOpen(true);
+              }}
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="3" width="7" height="7" />
-                <rect x="14" y="3" width="7" height="7" />
-                <rect x="14" y="14" width="7" height="7" />
-                <rect x="3" y="14" width="7" height="7" />
-              </svg>
-              <span>Grille</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'map'}
-              onClick={() => setViewMode('map')}
-              className={`flex cursor-pointer items-center gap-2 rounded-pill px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
-                viewMode === 'map'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'text-muted hover:text-ink'
-              }`}
+              Filtrer les salles{activeFilters > 0 ? ` (${activeFilters})` : ''}
+            </Button>
+
+            <div
+              role="group"
+              aria-label="Mode d'affichage du catalogue"
+              className="inline-flex self-start rounded-pill border border-line bg-paper p-1 sm:self-auto"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
-                <line x1="8" y1="2" x2="8" y2="18" />
-                <line x1="16" y1="6" x2="16" y2="22" />
-              </svg>
-              <span>Carte</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+                className={`flex cursor-pointer items-center gap-2 rounded-pill px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                  viewMode === 'grid' ? 'bg-ink text-white shadow-xs' : 'text-muted hover:text-ink'
+                }`}
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+                <span>Grille</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'map'}
+                onClick={() => setViewMode('map')}
+                className={`flex cursor-pointer items-center gap-2 rounded-pill px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                  viewMode === 'map' ? 'bg-ink text-white shadow-xs' : 'text-muted hover:text-ink'
+                }`}
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+                  <line x1="8" y1="2" x2="8" y2="18" />
+                  <line x1="16" y1="6" x2="16" y2="22" />
+                </svg>
+                <span>Carte</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Disposition Filtres latéraux + Contenu principal (Grille ou Carte) */}
-        {viewMode === 'grid' ? (
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-            <RoomFiltersSidebar
-              filters={filters}
-              onChange={setFilters}
-              totalCount={visibleRooms.length}
-            />
-
-            <section aria-labelledby="one-off-rooms-title" className="min-w-0 flex-1 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+        <section aria-labelledby="one-off-rooms-title" className="space-y-5">
+          {hasSearched && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
                 <h2 id="one-off-rooms-title" role="status" className="text-lg font-black text-ink">
                   {isLoadingList ? 'Recherche des salles…' : countLabel}
                 </h2>
-                {searchedSlot && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch(EMPTY_SEARCH)}
-                    className="cursor-pointer text-meta font-bold text-ink underline underline-offset-2 hover:text-primary"
-                  >
-                    Effacer la recherche
-                  </button>
+                {!isLoadingList && searchedSlot && (
+                  <p className="mt-1 text-body-sm text-muted">
+                    {formatShortDay(searchedSlot.startDay)}
+                    {searchedSlot.startDay !== searchedSlot.endDay && ` → ${formatShortDay(searchedSlot.endDay)}`}
+                    {' · '}
+                    {formatTime(searchedSlot.startTime)} – {formatTime(searchedSlot.endTime)}
+                  </p>
                 )}
               </div>
-
-              {availability.failed && (
-                <Notice
-                  tone="danger"
-                  title="Disponibilités indisponibles"
-                  action={
-                    <Button variant="secondary" size="sm" onClick={availability.refresh}>
-                      Réessayer
-                    </Button>
-                  }
-                >
-                  Impossible de vérifier les salles libres sur ce créneau.
-                </Notice>
-              )}
-
-              {!isLoadingList && (
-                <>
-                  {!availability.failed && visibleRooms.length === 0 ? (
-                    <div className="space-y-3 rounded-card border border-dashed border-line px-6 py-12 text-center">
-                      <p className="text-body-sm text-muted">
-                        Aucune salle ne correspond à ces critères. Essayez d’autres dates ou retirez un filtre.
-                      </p>
-                      {activeFilters > 0 && (
-                        <Button variant="secondary" size="sm" onClick={() => setFilters(DEFAULT_ROOM_FILTERS)}>
-                          Réinitialiser les filtres
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                      {visibleRooms.map((room) => (
-                        <li key={room.id} className="flex">
-                          <RoomCatalogCard room={room} isAvailable onReserve={chooseRoom} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </section>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {availability.failed && (
-              <Notice
-                tone="danger"
-                title="Disponibilités indisponibles"
-                action={
-                  <Button variant="secondary" size="sm" onClick={availability.refresh}>
-                    Réessayer
-                  </Button>
-                }
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch(EMPTY_SEARCH);
+                  setHasSearched(false);
+                }}
+                className="cursor-pointer text-meta font-bold text-ink underline underline-offset-2 hover:text-primary"
               >
-                Impossible de vérifier les salles libres sur ce créneau.
-              </Notice>
-            )}
-
-            <div className="flex flex-col gap-6 bg-white lg:flex-row lg:items-stretch">
-              <div className="lg:w-80 lg:shrink-0">
-                <RoomMapFiltersSidebar
-                  filters={filters}
-                  onChange={setFilters}
-                  totalCount={visibleRooms.length}
-                />
-              </div>
-
-              <div className="min-w-0 flex-1 overflow-hidden rounded-card">
-                {isLoadingList ? (
-                  <div className="flex h-144 w-full items-center justify-center bg-paper text-body-sm font-semibold text-muted lg:h-160">
-                    Chargement de la carte interactive…
-                  </div>
-                ) : (
-                  <RoomsMapView
-                    rooms={visibleRooms}
-                    onSelectRoom={chooseRoom}
-                    onResetFilters={() => setFilters(DEFAULT_ROOM_FILTERS)}
-                    hasActiveFilters={activeFilters > 0}
-                  />
-                )}
-              </div>
+                Effacer la recherche
+              </button>
             </div>
-          </div>
-        )}
+          )}
+
+          {availability.failed && hasSearched && (
+            <Notice
+              tone="danger"
+              title="Disponibilités indisponibles"
+              action={
+                <Button variant="secondary" size="sm" onClick={availability.refresh}>
+                  Réessayer
+                </Button>
+              }
+            >
+              Impossible de vérifier les salles libres sur ce créneau.
+            </Notice>
+          )}
+
+          {!hasSearched && (
+            <div role="status" className="rounded-card border border-dashed border-line px-6 py-12 text-center">
+              <h2 id="one-off-rooms-title" className="text-lg font-black text-ink">
+                Recherchez une salle disponible
+              </h2>
+              <p className="mx-auto mt-2 max-w-xl text-body-sm text-muted">
+                Sélectionnez vos dates, horaires et le nombre de personnes pour afficher les salles disponibles.
+              </p>
+            </div>
+          )}
+
+          {hasSearched && isLoadingList && (
+            <div role="status" className="flex min-h-48 items-center justify-center rounded-card bg-paper text-body-sm font-semibold text-muted">
+              Recherche des disponibilités…
+            </div>
+          )}
+
+          {hasSearched && !isLoadingList && !availability.failed && !roomsFailed && visibleRooms.length === 0 && (
+            <div className="space-y-3 rounded-card border border-dashed border-line px-6 py-12 text-center">
+              <p className="text-body-sm text-muted">
+                Aucune salle ne correspond à ces critères. Essayez d’autres dates ou retirez un filtre.
+              </p>
+              {activeFilters > 0 && (
+                <Button variant="secondary" size="sm" onClick={() => setFilters(DEFAULT_ROOM_FILTERS)}>
+                  Réinitialiser les filtres
+                </Button>
+              )}
+            </div>
+          )}
+
+          {hasSearched && !isLoadingList && !availability.failed && visibleRooms.length > 0 && (
+            viewMode === 'grid' ? (
+              <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleRooms.map((room) => (
+                  <li key={room.id} className="flex">
+                    <RoomCatalogCard room={room} isAvailable onReserve={chooseRoom} reserveLabel="Réserver" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <RoomsMapView
+                rooms={visibleRooms}
+                onSelectRoom={chooseRoom}
+                onResetFilters={() => setFilters(DEFAULT_ROOM_FILTERS)}
+                hasActiveFilters={activeFilters > 0}
+              />
+            )
+          )}
+        </section>
+
+        <RoomFiltersDialog
+          open={isFiltersOpen}
+          filters={draftFilters}
+          hasSearched={hasSearched}
+          isSearching={isLoadingList}
+          matchingCount={matchingDraftCount}
+          onChange={setDraftFilters}
+          onApply={() => {
+            setFilters(draftFilters);
+            setIsFiltersOpen(false);
+          }}
+          onClose={() => setIsFiltersOpen(false)}
+        />
 
         {context && (
-          <OneOffSearchDialog open={isSearchOpen} value={search} context={context} onApply={setSearch} onClose={() => setIsSearchOpen(false)} />
+          <OneOffSearchDialog
+            open={isSearchOpen}
+            value={search}
+            context={context}
+            onApply={(next) => {
+              setSearch(next);
+              setHasSearched(true);
+            }}
+            onClose={() => setIsSearchOpen(false)}
+          />
         )}
       </div>
     </main>

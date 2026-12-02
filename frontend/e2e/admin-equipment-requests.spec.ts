@@ -81,18 +81,4 @@ test.describe('Demandes de matériel', () => {
         await expect(thumbnails.getByText('+1')).toBeVisible();
     });
 
-    test('La vue cartes est retenue pour la visite suivante', async ({ page }) => {
-        await mockAdmin(page);
-        await page.goto('/admin/materiel/demandes');
-
-        await page.getByRole('button', { name: 'Cartes' }).click();
-        await expect(page.getByRole('button', { name: 'Cartes' })).toHaveAttribute('aria-pressed', 'true');
-        const card = page.getByRole('link', { name: /Foot Club Nord/ });
-        await expect(card.getByRole('img', { name: 'Barnum 3x3 m' })).toBeVisible();
-        await expect(card.getByText('77 unités')).toBeVisible();
-        await expect(card.getByText('+ 3 autres équipements')).toBeVisible();
-
-        await page.reload();
-        await expect(page.getByRole('button', { name: 'Cartes' })).toHaveAttribute('aria-pressed', 'true');
-    });
 });

@@ -4,7 +4,6 @@ import { MotionConfig } from 'motion/react';
 import CtaSection from './CtaSection';
 import FaqSection from './FaqSection';
 import HeroSection from './HeroSection';
-import LandingFooter from './LandingFooter';
 import LandingHeader from './LandingHeader';
 import ModulesSection from './ModulesSection';
 import StepsSection from './StepsSection';
@@ -30,7 +29,6 @@ export default function LandingPage({ isConnected = false, onLogout }: LandingPa
           <FaqSection />
           <CtaSection />
         </main>
-        <LandingFooter />
       </div>
     </MotionConfig>
   );

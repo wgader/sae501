@@ -1,19 +1,16 @@
 import type { HTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
+import { mapRequestStatus, REQUEST_STATUS_LABELS, REQUEST_STATUS_STYLES } from '@/lib/requestStatus';
 
 export const requestStatusBadgeVariants = cva(
   'inline-flex items-center gap-1.5 font-bold uppercase tracking-label transition-colors',
   {
     variants: {
       status: {
-        active: 'bg-primary-soft text-primary border border-primary/20',
-        pending: 'bg-amber-100 text-amber-900 border border-amber-200',
-        actionRequired: 'bg-orange-100 text-orange-900 border border-orange-200',
-        validated: 'bg-primary-soft text-primary border border-primary/25',
-        refused: 'bg-danger/10 !text-danger border border-danger/25',
-        closed: 'bg-paper text-muted border border-line',
-        returned: 'bg-indigo/10 text-indigo border border-indigo/25',
+        pending: REQUEST_STATUS_STYLES.pending,
+        validated: REQUEST_STATUS_STYLES.validated,
+        refused: REQUEST_STATUS_STYLES.refused,
       },
       size: {
         sm: 'rounded-soft px-2.5 py-0.5 text-caption',
@@ -30,31 +27,7 @@ export const requestStatusBadgeVariants = cva(
 export function mapStatusToVariant(
   statusString: string,
 ): NonNullable<VariantProps<typeof requestStatusBadgeVariants>['status']> {
-  const norm = statusString.trim().toLowerCase();
-
-  if (norm.includes('complément') || norm.includes('complement')) {
-    return 'actionRequired';
-  }
-  if (norm.includes('valid')) {
-    return 'validated';
-  }
-  if (norm.includes('refus')) {
-    return 'refused';
-  }
-  if (norm.includes('restitu')) {
-    return 'returned';
-  }
-  if (norm.includes('clôtur') || norm.includes('clotur')) {
-    return 'closed';
-  }
-  if (norm.includes('annul')) {
-    return 'closed';
-  }
-  if (norm.includes('cours')) {
-    return 'active';
-  }
-
-  return 'pending';
+  return mapRequestStatus(statusString);
 }
 
 export interface RequestStatusBadgeProps
@@ -81,7 +54,7 @@ export default function RequestStatusBadge({
         className="h-1.5 w-1.5 rounded-pill bg-current opacity-80"
         aria-hidden="true"
       />
-      {statusLabel}
+      {REQUEST_STATUS_LABELS[resolvedStatus]}
     </span>
   );
 }

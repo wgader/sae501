@@ -1,7 +1,8 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
-import { createSalle } from '@/lib/api';
+import { type FormEvent, useEffect, useState } from 'react';
+import { createSalle, getAdminRoomCategories, type AdminRoomCategory } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 const EQUIPMENT_OPTIONS = [
   { value: 'CUISINE', label: 'Cuisine' },
@@ -25,11 +26,32 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
   const [adresse, setAdresse] = useState('');
   const [description, setDescription] = useState('');
   const [capaciteMax, setCapaciteMax] = useState('');
+  const [roomCategories, setRoomCategories] = useState<AdminRoomCategory[]>([]);
+  const [typologie, setTypologie] = useState('');
+  const [categoryError, setCategoryError] = useState('');
   const [accesPmr, setAccesPmr] = useState(false);
   const [equipementsInclus, setEquipementsInclus] = useState<string[]>([]);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getAdminRoomCategories()
+      .then((categories) => {
+        if (!active) return;
+        setRoomCategories(categories);
+        setTypologie(categories.find((category) => category.code === 'salle_polyvalente')?.code ?? categories[0]?.code ?? '');
+      })
+      .catch((cause: unknown) => {
+        logger.error('Chargement des typologies de salles impossible', cause);
+        if (active) setCategoryError('Impossible de charger les typologies de salles.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function toggleEquipment(value: string) {
     setEquipementsInclus((current) => (
@@ -44,7 +66,7 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
     setError('');
 
     const capacity = Number(capaciteMax);
-    if (!nom.trim() || !adresse.trim() || !Number.isInteger(capacity) || capacity <= 0) {
+    if (!nom.trim() || !adresse.trim() || !Number.isInteger(capacity) || capacity <= 0 || !typologie) {
       setError('Renseignez les champs obligatoires.');
       return;
     }
@@ -65,6 +87,7 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
         description: description.trim() || undefined,
         capaciteMax: capacity,
         accesPmr,
+        typologie,
         equipementsInclus,
         image: image ?? undefined,
       });
@@ -125,6 +148,7 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
               </button>
             </header>
             {error && <p className="mt-5 rounded-control border border-danger/30 bg-rose-50/70 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
+            {categoryError && <p className="mt-5 rounded-control border border-danger/30 bg-rose-50/70 p-3 text-sm font-semibold text-danger" role="alert">{categoryError}</p>}
 
             <form method="post" onSubmit={handleSubmit} className="mt-5 grid gap-5 md:grid-cols-2">
           <label className="text-sm font-bold text-ink">
@@ -143,6 +167,19 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
           <label className="text-sm font-bold text-ink">
             Capacité maximale *
             <input type="number" min="1" step="1" value={capaciteMax} onChange={(event) => setCapaciteMax(event.target.value)} className="mt-2 w-full rounded-control border border-line bg-white px-3 py-2.5 text-sm font-normal text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
+          </label>
+          <label className="text-sm font-bold text-ink">
+            Typologie *
+            <select
+              value={typologie}
+              onChange={(event) => setTypologie(event.target.value)}
+              disabled={roomCategories.length === 0}
+              className="mt-2 w-full rounded-control border border-line bg-white px-3 py-2.5 text-sm font-normal text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+            >
+              {roomCategories.map((category) => (
+                <option key={category.code} value={category.code}>{category.label}</option>
+              ))}
+            </select>
           </label>
           <label className="text-sm font-bold text-ink">
             Image de la salle
@@ -176,7 +213,7 @@ export default function SalleCreateForm({ onCreated }: SalleCreateFormProps) {
             </div>
           </fieldset>
           <div className="md:col-span-2">
-            <button type="submit" disabled={isSubmitting} className="rounded-control bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-primary-hover disabled:opacity-50 cursor-pointer">
+            <button type="submit" disabled={isSubmitting || !typologie} className="rounded-control bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-primary-hover disabled:opacity-50 cursor-pointer">
               {isSubmitting ? 'Création en cours…' : 'Créer la salle'}
             </button>
           </div>

@@ -1,7 +1,7 @@
 import type { PublicRoom, RoomTypologie } from '@/lib/api/types';
 
 export interface RoomFilters {
-  capacityMin: number | '';
+  capacityMax: number | '';
   accessible: boolean;
   typologie: RoomTypologie | 'all';
   typologies: RoomTypologie[];
@@ -9,19 +9,12 @@ export interface RoomFilters {
 }
 
 export const DEFAULT_ROOM_FILTERS: RoomFilters = {
-  capacityMin: '',
+  capacityMax: '',
   accessible: false,
   typologie: 'all',
   typologies: [],
   equipements: [],
 };
-
-export const ROOM_TYPOLOGIE_OPTIONS: ReadonlyArray<{ value: RoomTypologie | 'all'; label: string }> = [
-  { value: 'all', label: 'Toutes les typologies' },
-  { value: 'gymnase', label: 'Gymnase' },
-  { value: 'salle_polyvalente', label: 'Salle polyvalente' },
-  { value: 'salle_reunion', label: 'Salle de réunion' },
-];
 
 export const ROOM_EQUIPEMENT_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'videoprojecteur', label: 'Vidéoprojecteur' },
@@ -41,7 +34,7 @@ function normalizeToken(value: string): string {
 }
 
 export function matchesRoomFilters(room: PublicRoom, filters: RoomFilters): boolean {
-  if (filters.capacityMin !== '' && room.capaciteMax < filters.capacityMin) {
+  if (filters.capacityMax !== '' && room.capaciteMax >= filters.capacityMax) {
     return false;
   }
 
@@ -73,7 +66,7 @@ export function countActiveRoomFilters(filters: RoomFilters): number {
   const typologieCount =
     filters.typologies.length > 0 ? filters.typologies.length : Number(filters.typologie !== 'all');
   return (
-    Number(filters.capacityMin !== '' && filters.capacityMin > 0) +
+    Number(filters.capacityMax !== '') +
     Number(filters.accessible) +
     typologieCount +
     filters.equipements.length

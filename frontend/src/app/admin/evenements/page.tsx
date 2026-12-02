@@ -5,13 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import EventDetailModal from '@/components/admin/events/EventDetailModal';
-import EventFilters, { type StatusFilter } from '@/components/admin/events/EventFilters';
+import EventFilters, { type EventPeriodFilter } from '@/components/admin/events/EventFilters';
 import EventList from '@/components/admin/events/EventList';
+import Notice from '@/components/ui/Notice';
 import {
   downloadExternalEventFile,
   getExternalEvent,
   getExternalEvents,
-  updateExternalEventStatus,
   type ExternalEvent,
   type ExternalEventFile,
 } from '@/lib/api';
@@ -30,15 +30,14 @@ function AdminEvenementsContent() {
   const searchParams = useSearchParams();
   const searchTerm = searchParams.get('search') ?? '';
   const [events, setEvents] = useState<ExternalEvent[]>([]);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [dateFilter, setDateFilter] = useState('');
+  const [periodFilter, setPeriodFilter] = useState<EventPeriodFilter>('CURRENT');
+  const [currentTime] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<ExternalEvent | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null);
-  const [isValidating, setIsValidating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -60,14 +59,28 @@ function AdminEvenementsContent() {
 
   const filteredEvents = useMemo(() => {
     const query = searchTerm.trim().toLocaleLowerCase('fr-FR');
-    return events.filter((event) => {
-      const matchesStatus = statusFilter === 'ALL' || event.status.toUpperCase() === statusFilter;
-      const matchesDate = !dateFilter || event.start_date.slice(0, 10) === dateFilter;
+    const getTime = (value: string) => new Date(value).getTime();
+    const matchesPeriod = (event: ExternalEvent) => {
+      const start = getTime(event.start_date);
+      const end = getTime(event.end_time);
+      if (Number.isNaN(start) || Number.isNaN(end)) return false;
+      if (periodFilter === 'CURRENT') return start <= currentTime && end >= currentTime;
+      if (periodFilter === 'FUTURE') return start > currentTime;
+      return end < currentTime;
+    };
+
+    return events
+      .filter((event) => {
       const matchesSearch = !query || [event.title, event.location, event.event_type]
         .some((value) => value.toLocaleLowerCase('fr-FR').includes(query));
-      return matchesStatus && matchesDate && matchesSearch;
-    });
-  }, [dateFilter, events, searchTerm, statusFilter]);
+      return matchesPeriod(event) && matchesSearch;
+      })
+      .sort((first, second) => {
+        const firstDate = periodFilter === 'PAST' ? getTime(first.end_time) : getTime(first.start_date);
+        const secondDate = periodFilter === 'PAST' ? getTime(second.end_time) : getTime(second.start_date);
+        return periodFilter === 'PAST' ? secondDate - firstDate : firstDate - secondDate;
+      });
+  }, [currentTime, events, periodFilter, searchTerm]);
 
   async function openEvent(event: ExternalEvent) {
     setSelectedEvent(event);
@@ -94,21 +107,6 @@ function AdminEvenementsContent() {
     }
   }
 
-  async function handleValidate() {
-    if (!selectedEvent) return;
-    setIsValidating(true);
-    setDetailError(null);
-    try {
-      const updatedEvent = await updateExternalEventStatus(selectedEvent.id, 'VALIDATED');
-      setSelectedEvent((current) => current ? { ...current, ...updatedEvent } : updatedEvent);
-      setEvents((current) => current.map((event) => event.id === updatedEvent.id ? { ...event, ...updatedEvent } : event));
-    } catch (requestError: unknown) {
-      setDetailError(requestError instanceof Error ? requestError.message : 'Impossible de valider l’événement.');
-    } finally {
-      setIsValidating(false);
-    }
-  }
-
   return (
     <section className="mx-auto max-w-328 space-y-8">
       <AdminPageHeader
@@ -116,17 +114,11 @@ function AdminEvenementsContent() {
         description="Consultez les manifestations déclarées par les associations et leurs justificatifs."
       >
         <EventFilters
-          statusFilter={statusFilter}
-          dateFilter={dateFilter}
-          onStatusChange={setStatusFilter}
-          onDateChange={setDateFilter}
+          periodFilter={periodFilter}
+          onPeriodChange={setPeriodFilter}
         />
       </AdminPageHeader>
-      {error && (
-        <p role="alert" className="rounded-control border border-danger/30 bg-danger/10 p-4 text-sm font-semibold text-danger">
-          {error}
-        </p>
-      )}
+      {error && <Notice tone="danger">{error}</Notice>}
       <EventList events={filteredEvents} loading={loading} onOpen={openEvent} />
       {selectedEvent && (
         <EventDetailModal
@@ -134,10 +126,8 @@ function AdminEvenementsContent() {
           isLoading={isDetailLoading}
           detailError={detailError}
           downloadingFileId={downloadingFileId}
-          isValidating={isValidating}
           onClose={() => setSelectedEvent(null)}
           onDownload={handleDownload}
-          onValidate={handleValidate}
         />
       )}
     </section>

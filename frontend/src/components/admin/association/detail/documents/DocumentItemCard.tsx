@@ -19,6 +19,7 @@ interface DocumentItemCardProps {
   onDelete: (doc: AssociationDocument) => void;
   onPreview: (doc: AssociationDocument) => void;
   onDownload?: (doc: AssociationDocument) => void;
+  previewing?: boolean;
   disabled?: boolean;
 }
 
@@ -29,6 +30,7 @@ export default function DocumentItemCard({
   onDelete,
   onPreview,
   onDownload,
+  previewing = false,
   disabled = false,
 }: DocumentItemCardProps) {
   const formattedSize =
@@ -92,10 +94,11 @@ export default function DocumentItemCard({
         <button
           type="button"
           onClick={() => onPreview(document)}
-          className="inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary-soft/50 cursor-pointer"
+          disabled={previewing}
+          className="inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-xs font-bold text-primary transition hover:bg-primary-soft/50 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
         >
           <IconEye className="h-4 w-4" />
-          <span>Consulter</span>
+          <span>{previewing ? 'Ouverture...' : 'Consulter'}</span>
         </button>
 
         {/* Télécharger */}
