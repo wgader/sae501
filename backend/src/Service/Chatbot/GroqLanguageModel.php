@@ -48,13 +48,7 @@ final class GroqLanguageModel implements LanguageModel
         try {
             $response = $this->httpClient->request('POST', self::ENDPOINT, [
                 'auth_bearer' => $this->apiKey,
-                'json' => [
-                    'model' => $this->model,
-                    'messages' => $messages,
-                    'response_format' => ['type' => 'json_object'],
-                    'temperature' => 0.2,
-                    'max_tokens' => 700,
-                ],
+                'json' => $this->payload($messages),
                 'timeout' => 8,
                 'max_duration' => 12,
             ]);
@@ -78,6 +72,33 @@ final class GroqLanguageModel implements LanguageModel
         }
 
         return $content;
+    }
+
+    /**
+     * Les modèles GPT-OSS raisonnent avant de répondre : ce raisonnement compte dans la limite de
+     * jetons. On le garde court et on ne le renvoie pas (https://console.groq.com/docs/reasoning).
+     *
+     * @param list<array{role: 'system'|'user'|'assistant', content: string}> $messages
+     *
+     * @return array<string, mixed>
+     */
+    private function payload(array $messages): array
+    {
+        $payload = [
+            'model' => $this->model,
+            'messages' => $messages,
+            'response_format' => ['type' => 'json_object'],
+            'temperature' => 0.2,
+            'max_completion_tokens' => 700,
+        ];
+
+        if (str_starts_with($this->model, 'openai/gpt-oss')) {
+            $payload['reasoning_effort'] = 'low';
+            $payload['include_reasoning'] = false;
+            $payload['max_completion_tokens'] = 1500;
+        }
+
+        return $payload;
     }
 
     private function isPaused(): bool
