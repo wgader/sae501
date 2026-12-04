@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import { formFieldInputVariants, formFieldLabelVariants } from '@/components/ui/FormField';
 import Notice from '@/components/ui/Notice';
+import VaultDocumentSelector from '@/components/vault/VaultDocumentSelector';
 import { getPublicGrantDocumentTypes } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -58,16 +59,14 @@ export default function GrantDocumentUploadForm({ error, isUploading, onUpload }
             {types.map((type) => <option key={type}>{type}</option>)}
           </select>
         </label>
-        <label className={formFieldLabelVariants()}>
+        <div className={formFieldLabelVariants()}>
           <span>Fichier</span>
-          <input
-            key={fileInputKey}
-            type="file"
+          <VaultDocumentSelector
+            onFileSelect={setFile}
             accept=".pdf,.jpg,.jpeg,.png,.webp"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className={cn(formFieldInputVariants(), 'w-full py-2.5 file:mr-3 file:cursor-pointer file:rounded-control file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white')}
+            resetKey={fileInputKey}
           />
-        </label>
+        </div>
       </div>
       {error && <Notice tone="danger" className="mt-4">{error}</Notice>}
       <div className="mt-5 flex justify-end">

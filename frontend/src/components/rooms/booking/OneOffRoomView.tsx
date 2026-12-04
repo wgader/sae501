@@ -6,6 +6,7 @@ import SlotPicker from '@/components/booking/SlotPicker';
 import { fieldControlVariants, fieldHintVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
+import VaultDocumentSelector from '@/components/vault/VaultDocumentSelector';
 import RequestSuccessModal from '@/components/ui/RequestSuccessModal';
 import { IconAccessible, IconArrowLeft, IconLocation, IconMembres, IconSalle } from '@/components/ui/icons';
 import { useRoomOccupancy } from '@/hooks/useRoomOccupancy';
@@ -36,7 +37,6 @@ interface OneOffRoomViewProps {
 export default function OneOffRoomView({ room, rules, initialSlot, initialAttendees, onBack }: OneOffRoomViewProps) {
   const motifId = useId();
   const attendeesId = useId();
-  const fileId = useId();
   const [clock] = useState(readBookingClock);
   const occupancy = useRoomOccupancy(room.id, clock.today, rules.lastDay);
 
@@ -235,17 +235,15 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
               )}
             </div>
             <div>
-              <label htmlFor={fileId} className={fieldLabelVariants()}>
+              <span className={fieldLabelVariants()}>
                 Attestation d’assurance
-              </label>
-              <input
-                id={fileId}
-                type="file"
+              </span>
+              <VaultDocumentSelector
+                onFileSelect={setFile}
                 accept=".pdf,.png,.jpg,.jpeg,.webp"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                className="mt-2 block w-full cursor-pointer text-meta text-muted file:mr-3 file:cursor-pointer file:rounded-control file:border-0 file:bg-paper file:px-4 file:py-2.5 file:text-meta file:font-bold file:text-ink hover:file:bg-line"
+                hint="PDF, PNG, JPEG ou WebP, 10 Mo maximum."
+                className="mt-2"
               />
-              <p className={fieldHintVariants()}>PDF, PNG, JPEG ou WebP, 10 Mo maximum.</p>
             </div>
           </section>
         </div>

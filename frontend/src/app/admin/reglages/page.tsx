@@ -3,6 +3,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import ChatbotContactPanel from '@/components/admin/settings/ChatbotContactPanel';
+import ChatbotUnresolvedPanel from '@/components/admin/settings/ChatbotUnresolvedPanel';
 import EquipmentCategoriesPanel from '@/components/admin/settings/EquipmentCategoriesPanel';
 import EquipmentSettingsPanel from '@/components/admin/settings/EquipmentSettingsPanel';
 import FaqSettingsPanel from '@/components/admin/settings/FaqSettingsPanel';
@@ -63,6 +65,18 @@ const ALL_TABS: SettingsTab[] = [
     module: 'legal',
     panel: <LegalSettingsPanel />,
   },
+  {
+    id: 'assistant',
+    label: 'Assistant Féo',
+    description: 'Contact proposé et questions sans réponse',
+    module: 'assistant',
+    panel: (
+      <>
+        <ChatbotContactPanel />
+        <ChatbotUnresolvedPanel />
+      </>
+    ),
+  },
 ];
 
 /** Réglages de la plateforme, regroupés par module ; chaque agent voit ceux qu'il gère, les admins voient tout. */
@@ -75,7 +89,7 @@ export default function SettingsPage() {
     if (tab.id === 'salles') return access.modules.includes('salles');
     if (tab.id === 'materiel') return access.modules.includes('materiel');
     if (tab.id === 'subventions') return access.modules.includes('subventions');
-    // FAQ, CGU et mentions légales concernent tout le site : réservés aux administrateurs (comme l'API).
+    // FAQ, CGU, mentions légales et assistant concernent tout le site : réservés aux administrateurs (comme l'API).
     return false;
   });
 
@@ -86,7 +100,7 @@ export default function SettingsPage() {
       <section className="mx-auto max-w-280 space-y-8">
         <AdminPageHeader
           title="Réglages"
-          description="Paramétrez les règles de réservation, les documents de subvention, la FAQ et les mentions légales de la mairie."
+          description="Paramétrez les règles de réservation, les documents de subvention, la FAQ, les mentions légales et l’assistant Féo."
         />
         {tabs.length > 0 && <SettingsTabs tabs={tabs} selected={selected} onSelect={setSelected} />}
       </section>

@@ -20,6 +20,7 @@ class AppSettingsService
     public const ROOM_ONE_OFF_MAX_DAYS_LIMIT = 14;
     public const EQUIPMENT_MAX_QUANTITY_LIMIT = 1000;
     public const PICKUP_LOCATION_MAX_LENGTH = 255;
+    public const SUPPORT_HOURS_MAX_LENGTH = 255;
     /** Le service de prêt doit rester ouvert au moins une demi-heure. */
     private const MIN_DESK_MINUTES = 30;
 
@@ -121,6 +122,60 @@ class AppSettingsService
     }
 
     /**
+     * Coordonnées que l'assistant affiche quand une question dépasse ce qu'il sait.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function updateSupportContact(array $payload, ?User $agent): AppSettings
+    {
+        $errors = [];
+        $email = $this->readOptionalText($payload, 'email', 180, $errors) ?? '';
+        if ('' === $email || false === filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Indiquez une adresse e-mail valide.';
+        }
+
+        $phone = $this->readOptionalText($payload, 'phone', 30, $errors);
+        if (null !== $phone && 1 !== preg_match('/^\+?[0-9 .()-]{6,30}$/', $phone)) {
+            $errors['phone'] = 'Le téléphone ne doit contenir que des chiffres, espaces, points ou tirets.';
+        }
+
+        $hours = $this->readOptionalText($payload, 'hours', self::SUPPORT_HOURS_MAX_LENGTH, $errors);
+
+        if ([] !== $errors) {
+            throw new SettingsValidationException($errors);
+        }
+
+        $settings = $this->current();
+        $settings->updateSupportContact($email, $phone, $hours);
+
+        return $this->save($settings, $agent);
+    }
+
+    /**
+     * @return array{email: string, phone: string|null, hours: string|null}
+     */
+    public function supportContact(): array
+    {
+        $settings = $this->current();
+
+        return [
+            'email' => $settings->getSupportEmail(),
+            'phone' => $settings->getSupportPhone(),
+            'hours' => $settings->getSupportHours(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function serializeSupportContact(): array
+    {
+        return $this->supportContact() + [
+            'limits' => ['hours' => self::SUPPORT_HOURS_MAX_LENGTH],
+        ] + $this->audit($this->current());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function serializeRooms(): array
@@ -213,6 +268,36 @@ class AppSettingsService
         $value = $payload[$field] ?? null;
         if (!is_string($value) || 1 !== preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value)) {
             $errors[$field] = 'Indiquez une heure au format HH:mm.';
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Texte facultatif : vide devient null, les retours à la ligne et caractères de contrôle sont refusés.
+     *
+     * @param array<string, mixed>  $payload
+     * @param array<string, string> $errors
+     */
+    private function readOptionalText(array $payload, string $field, int $maxLength, array &$errors): ?string
+    {
+        $value = $payload[$field] ?? null;
+        if (null === $value) {
+            return null;
+        }
+        if (!is_string($value)) {
+            $errors[$field] = 'Ce champ doit être un texte.';
+
+            return null;
+        }
+        $value = trim($value);
+        if ('' === $value) {
+            return null;
+        }
+        if (mb_strlen($value) > $maxLength || 1 === preg_match('/[\x00-\x1F\x7F]/u', $value)) {
+            $errors[$field] = sprintf('Ce champ doit tenir sur une ligne de %d caractères au plus.', $maxLength);
 
             return null;
         }
