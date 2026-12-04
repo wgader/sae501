@@ -42,9 +42,9 @@ x-symfony-environment: &symfony-environment
   JWT_COOKIE_SECURE: "1"
   # Antivirus des fichiers déposés : vide = désactivé (voir le service clamav).
   CLAMAV_DSN: ${CLAMAV_DSN:-}
-  # Assistant Féo : sans clé Mistral, il répond en mode simplifié (sans IA).
-  MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
-  MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-latest}
+  # Assistant Féo : sans clé Groq, il répond en mode simplifié (sans IA).
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
   # Le proxy d'entrée est sur un réseau privé : Symfony lit l'IP du visiteur dans X-Forwarded-For.
   SYMFONY_TRUSTED_PROXIES: ${SYMFONY_TRUSTED_PROXIES:-private_ranges}
 

@@ -12,16 +12,16 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Appel à l'API Mistral (https://docs.mistral.ai/api, POST /v1/chat/completions, mode JSON).
+ * Appel à l’API Groq, compatible OpenAI (https://console.groq.com/docs, POST /openai/v1/chat/completions, mode JSON).
  *
  * La clé ne quitte jamais le serveur et n'apparaît dans aucun journal. Après une panne, l'API
  * n'est plus sollicitée pendant une minute : l'assistant répond aussitôt en mode simplifié au
  * lieu de faire attendre chaque visiteur jusqu'au délai maximal.
  */
 #[AsAlias(LanguageModel::class)]
-final class MistralLanguageModel implements LanguageModel
+final class GroqLanguageModel implements LanguageModel
 {
-    private const ENDPOINT = 'https://api.mistral.ai/v1/chat/completions';
+    private const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
     private const PAUSE_KEY = 'chatbot_llm_paused';
     private const PAUSE_SECONDS = 60;
 
@@ -29,9 +29,9 @@ final class MistralLanguageModel implements LanguageModel
         private readonly HttpClientInterface $httpClient,
         private readonly CacheItemPoolInterface $cache,
         private readonly LoggerInterface $logger,
-        #[Autowire('%env(string:MISTRAL_API_KEY)%')]
+        #[Autowire('%env(string:GROQ_API_KEY)%')]
         private readonly string $apiKey,
-        #[Autowire('%env(string:MISTRAL_MODEL)%')]
+        #[Autowire('%env(string:GROQ_MODEL)%')]
         private readonly string $model,
     ) {
     }
@@ -39,10 +39,10 @@ final class MistralLanguageModel implements LanguageModel
     public function complete(array $messages): string
     {
         if ('' === trim($this->apiKey)) {
-            throw new LanguageModelUnavailableException('Aucune clé Mistral n’est configurée.');
+            throw new LanguageModelUnavailableException('Aucune clé Groq n’est configurée.');
         }
         if ($this->isPaused()) {
-            throw new LanguageModelUnavailableException('Le service Mistral est en pause après une panne récente.');
+            throw new LanguageModelUnavailableException('Le service Groq est en pause après une panne récente.');
         }
 
         try {
@@ -60,12 +60,12 @@ final class MistralLanguageModel implements LanguageModel
             ]);
             $status = $response->getStatusCode();
             if (200 !== $status) {
-                throw new LanguageModelUnavailableException(sprintf('Mistral a répondu %d.', $status));
+                throw new LanguageModelUnavailableException(sprintf('Groq a répondu %d.', $status));
             }
             $data = $response->toArray(false);
         } catch (ExceptionInterface $exception) {
-            $this->pause(sprintf('Mistral injoignable (%s).', $exception::class));
-            throw new LanguageModelUnavailableException('Mistral est injoignable.', 0, $exception);
+            $this->pause(sprintf('Groq injoignable (%s).', $exception::class));
+            throw new LanguageModelUnavailableException('Groq est injoignable.', 0, $exception);
         } catch (LanguageModelUnavailableException $exception) {
             $this->pause($exception->getMessage());
             throw $exception;
@@ -73,8 +73,8 @@ final class MistralLanguageModel implements LanguageModel
 
         $content = $data['choices'][0]['message']['content'] ?? null;
         if (!is_string($content) || '' === trim($content)) {
-            $this->logger->warning('Réponse Mistral sans contenu exploitable.');
-            throw new LanguageModelUnavailableException('Réponse Mistral vide.');
+            $this->logger->warning('Réponse Groq sans contenu exploitable.');
+            throw new LanguageModelUnavailableException('Réponse Groq vide.');
         }
 
         return $content;
