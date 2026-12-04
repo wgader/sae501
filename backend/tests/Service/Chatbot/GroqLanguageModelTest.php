@@ -24,7 +24,7 @@ final class GroqLanguageModelTest extends TestCase
 
             return new MockResponse(json_encode(['choices' => [['message' => ['content' => '{"answer":"Salut"}']]]], JSON_THROW_ON_ERROR));
         });
-        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'llama-3.3-70b-versatile');
+        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'openai/gpt-oss-120b');
 
         self::assertSame('{"answer":"Salut"}', $model->complete(self::MESSAGES));
         self::assertSame('POST', $sent['method']);
@@ -32,13 +32,16 @@ final class GroqLanguageModelTest extends TestCase
         self::assertContains('Authorization: Bearer cle-de-test', $sent['options']['headers']);
         $body = json_decode($sent['options']['body'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(['type' => 'json_object'], $body['response_format']);
-        self::assertSame('llama-3.3-70b-versatile', $body['model']);
+        self::assertSame('openai/gpt-oss-120b', $body['model']);
+        self::assertSame('low', $body['reasoning_effort']);
+        self::assertFalse($body['include_reasoning']);
+        self::assertArrayNotHasKey('max_tokens', $body);
     }
 
     public function testMissingKeyIsAnOutageWithoutAnyCall(): void
     {
         $client = new MockHttpClient(static fn (): never => throw new \LogicException('Aucun appel attendu.'));
-        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), '', 'llama-3.3-70b-versatile');
+        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), '', 'openai/gpt-oss-120b');
 
         $this->expectException(LanguageModelUnavailableException::class);
         $model->complete(self::MESSAGES);
@@ -52,7 +55,7 @@ final class GroqLanguageModelTest extends TestCase
 
             return new MockResponse('{"message":"quota"}', ['http_code' => 429]);
         });
-        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'llama-3.3-70b-versatile');
+        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'openai/gpt-oss-120b');
 
         foreach ([1, 2] as $attempt) {
             try {
@@ -68,7 +71,7 @@ final class GroqLanguageModelTest extends TestCase
     public function testTimeoutIsAnOutage(): void
     {
         $client = new MockHttpClient([new MockResponse([''], ['error' => 'délai dépassé'])]);
-        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'llama-3.3-70b-versatile');
+        $model = new GroqLanguageModel($client, new ArrayAdapter(), new NullLogger(), 'cle-de-test', 'openai/gpt-oss-120b');
 
         $this->expectException(LanguageModelUnavailableException::class);
         $model->complete(self::MESSAGES);
