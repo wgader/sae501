@@ -14,7 +14,6 @@ export default function EvenementsPage() {
     endDate: '', endTime: '', location: '', contactName: '', contactEmail: '', contactPhone: '',
   });
   const [files, setFiles] = useState<EventFormFile[]>([]);
-  const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successEvent, setSuccessEvent] = useState<ExternalEvent | null>(null);
@@ -104,7 +103,7 @@ export default function EvenementsPage() {
           steps={EVENT_STEPS}
           className="mb-8"
         />
-        {successEvent ? <EventDeclarationSuccess event={successEvent} onReset={handleReset} /> : <EventDeclarationForm {...form} files={files} isDragging={isDragging} isSubmitting={isSubmitting} error={error} onTitleChange={(value) => updateField('title', value)} onEventTypeChange={(value) => updateField('eventType', value)} onDescriptionChange={(value) => updateField('description', value)} onStartDateChange={(value) => updateField('startDate', value)} onStartTimeChange={(value) => updateField('startTime', value)} onEndDateChange={(value) => updateField('endDate', value)} onEndTimeChange={(value) => updateField('endTime', value)} onLocationChange={(value) => updateField('location', value)} onContactNameChange={(value) => updateField('contactName', value)} onContactEmailChange={(value) => updateField('contactEmail', value)} onContactPhoneChange={(value) => updateField('contactPhone', value)} onFileAdd={handleFileAdd} onFileRemove={(id) => setFiles((current) => current.filter((file) => file.id !== id))} onDragStateChange={setIsDragging} onSubmit={handleSubmit} />}
+        {successEvent ? <EventDeclarationSuccess event={successEvent} onReset={handleReset} /> : <EventDeclarationForm {...form} files={files} isSubmitting={isSubmitting} error={error} onTitleChange={(value) => updateField('title', value)} onEventTypeChange={(value) => updateField('eventType', value)} onDescriptionChange={(value) => updateField('description', value)} onStartDateChange={(value) => updateField('startDate', value)} onStartTimeChange={(value) => updateField('startTime', value)} onEndDateChange={(value) => updateField('endDate', value)} onEndTimeChange={(value) => updateField('endTime', value)} onLocationChange={(value) => updateField('location', value)} onContactNameChange={(value) => updateField('contactName', value)} onContactEmailChange={(value) => updateField('contactEmail', value)} onContactPhoneChange={(value) => updateField('contactPhone', value)} onFileAdd={handleFileAdd} onFileRemove={(id) => setFiles((current) => current.filter((file) => file.id !== id))} onSubmit={handleSubmit} />}
       </div>
     </main>
   );

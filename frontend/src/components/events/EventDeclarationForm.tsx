@@ -1,6 +1,6 @@
 'use client';
 
-import { type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { type FormEvent } from 'react';
 import VaultDocumentSelector from '@/components/vault/VaultDocumentSelector';
 
 export interface EventFormFile {
@@ -23,7 +23,6 @@ interface EventDeclarationFormProps {
   contactEmail: string;
   contactPhone: string;
   files: EventFormFile[];
-  isDragging: boolean;
   isSubmitting: boolean;
   error: string | null;
   onTitleChange: (value: string) => void;
@@ -39,7 +38,6 @@ interface EventDeclarationFormProps {
   onContactPhoneChange: (value: string) => void;
   onFileAdd: (files: FileList | File[]) => void;
   onFileRemove: (id: string) => void;
-  onDragStateChange: (isDragging: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -63,22 +61,12 @@ const inputClass = 'w-full rounded-control border border-line bg-paper px-4 py-3
 
 export default function EventDeclarationForm({
   title, eventType, description, startDate, startTime, endDate, endTime, location,
-  contactName, contactEmail, contactPhone, files, isDragging, isSubmitting, error,
+  contactName, contactEmail, contactPhone, files, isSubmitting, error,
   onTitleChange, onEventTypeChange, onDescriptionChange, onStartDateChange,
   onStartTimeChange, onEndDateChange, onEndTimeChange, onLocationChange,
   onContactNameChange, onContactEmailChange, onContactPhoneChange, onFileAdd,
-  onFileRemove, onDragStateChange, onSubmit,
+  onFileRemove, onSubmit,
 }: EventDeclarationFormProps) {
-  function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
-    if (event.target.files?.length) onFileAdd(event.target.files);
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault();
-    onDragStateChange(false);
-    if (event.dataTransfer.files.length) onFileAdd(event.dataTransfer.files);
-  }
-
   return (
     <section className="mt-6 rounded-card border border-line bg-white p-6 shadow-xs sm:p-10">
       <header className="border-b border-line pb-5">
@@ -135,9 +123,9 @@ export default function EventDeclarationForm({
             multiple
             accept=".pdf,.png,.jpg,.jpeg"
             onFileSelect={(file) => {
-              if (file) onFilesAdd([file]);
+              if (file) onFileAdd([file]);
             }}
-            onMultipleFilesSelect={onFilesAdd}
+            onMultipleFilesSelect={onFileAdd}
             hint="Ou choisissez un document déjà enregistré dans votre coffre-fort."
           />
           {files.length > 0 && <ul className="space-y-2">{files.map((file) => <li key={file.id} className="flex items-center justify-between rounded-control border border-line bg-paper px-4 py-2.5 text-xs"><span className="truncate">{file.name} <span className="text-muted">({formatFileSize(file.size)})</span></span><button type="button" onClick={() => onFileRemove(file.id)} className="ml-3 font-bold text-danger">Retirer</button></li>)}</ul>}

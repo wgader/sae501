@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { useId, useState, type ChangeEvent } from 'react';
 import Link from 'next/link';
 import {
-  downloadVaultDocumentBlob,
+  fetchVaultDocumentBlob,
   getVaultDocuments,
   type VaultDocument,
 } from '@/lib/api/vault';
@@ -53,39 +53,36 @@ export default function VaultDocumentSelector({
   const [loadError, setLoadError] = useState('');
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [isFetchingBlob, setIsFetchingBlob] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastResetKey, setLastResetKey] = useState(resetKey);
 
-  useEffect(() => {
+  // Le formulaire parent vide sa sélection : on oublie le document choisi (ajustement pendant le rendu).
+  if (resetKey !== lastResetKey) {
+    setLastResetKey(resetKey);
     setSelectedDocId(null);
-  }, [resetKey]);
+  }
 
-  useEffect(() => {
-    if (mode !== 'vault' || documents.length > 0 || isLoading) return;
-
-    let active = true;
+  // Le coffre-fort n’est chargé qu’à la première ouverture de l’onglet, depuis l’action de l’utilisateur.
+  const loadDocuments = () => {
+    if (hasLoaded || isLoading) return;
     setIsLoading(true);
     setLoadError('');
 
     getVaultDocuments()
       .then((data) => {
-        if (active) setDocuments(data);
+        setDocuments(data);
+        setHasLoaded(true);
       })
-      .catch(() => {
-        if (active) setLoadError('Impossible de charger votre coffre-fort.');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [mode, documents.length, isLoading]);
+      .catch(() => setLoadError('Impossible de charger votre coffre-fort.'))
+      .finally(() => setIsLoading(false));
+  };
 
   const handleModeChange = (nextMode: SelectorMode) => {
     if (nextMode === mode) return;
     setMode(nextMode);
     setSelectedDocId(null);
     onFileSelect(null);
+    if (nextMode === 'vault') loadDocuments();
   };
 
   const handleLocalFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -112,7 +109,7 @@ export default function VaultDocumentSelector({
     setLoadError('');
 
     try {
-      const blob = await downloadVaultDocumentBlob(doc.id);
+      const blob = await fetchVaultDocumentBlob(doc.id);
       const fileName = doc.originalName ?? `${doc.label}.pdf`;
       const file = new File([blob], fileName, {
         type: doc.mimeType ?? (blob.type || 'application/pdf'),
@@ -151,7 +148,7 @@ export default function VaultDocumentSelector({
           aria-selected={mode === 'upload'}
           onClick={() => handleModeChange('upload')}
           className={cn(
-            'rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-xs font-bold transition',
+            'rounded-lg px-3 py-1.5 text-xs font-bold transition',
             mode === 'upload'
               ? 'bg-white text-primary shadow-sm'
               : 'text-muted hover:text-ink',
@@ -165,7 +162,7 @@ export default function VaultDocumentSelector({
           aria-selected={mode === 'vault'}
           onClick={() => handleModeChange('vault')}
           className={cn(
-            'rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-xs font-bold transition',
+            'rounded-lg px-3 py-1.5 text-xs font-bold transition',
             mode === 'vault'
               ? 'bg-white text-primary shadow-sm'
               : 'text-muted hover:text-ink',

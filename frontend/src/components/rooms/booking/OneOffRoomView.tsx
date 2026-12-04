@@ -37,7 +37,6 @@ interface OneOffRoomViewProps {
 export default function OneOffRoomView({ room, rules, initialSlot, initialAttendees, onBack }: OneOffRoomViewProps) {
   const motifId = useId();
   const attendeesId = useId();
-  const fileId = useId();
   const [clock] = useState(readBookingClock);
   const occupancy = useRoomOccupancy(room.id, clock.today, rules.lastDay);
 

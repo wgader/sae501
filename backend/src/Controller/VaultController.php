@@ -13,15 +13,21 @@ use App\Service\PrivateFileResponseFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/associations/me/vault')]
+#[IsGranted('ROLE_ASSOCIATION')]
 final class VaultController extends AbstractController
 {
+    /** Plafond de pièces actives par association, pour borner l’espace disque occupé. */
+    private const MAX_DOCUMENTS = 50;
+
     public function __construct(
         private readonly VaultDocumentRepository $vaultRepository,
         private readonly EntityManagerInterface $entityManager,
@@ -60,8 +66,12 @@ final class VaultController extends AbstractController
         }
 
         $file = $request->files->get('file');
-        if (null === $file) {
+        if (!$file instanceof UploadedFile) {
             return $this->json(['message' => 'Le fichier est obligatoire.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($this->vaultRepository->countActiveByAssociation($association) >= self::MAX_DOCUMENTS) {
+            return $this->json(['message' => sprintf('Le coffre-fort est limité à %d documents : supprimez-en un avant d’en ajouter.', self::MAX_DOCUMENTS)], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $documentType = trim((string) $request->request->get('documentType', 'AUTRE'));
@@ -110,7 +120,7 @@ final class VaultController extends AbstractController
     // PUT /api/associations/me/vault/{id}  — renouvellement
     // -------------------------------------------------------------------------
 
-    #[Route('/{id<\d+>}', name: 'api_vault_renew', methods: ['POST', 'PUT'])]
+    #[Route('/{id<\d+>}', name: 'api_vault_renew', methods: ['POST'])]
     public function renew(int $id, Request $request, #[CurrentUser] ?User $user): JsonResponse
     {
         $association = $this->resolveAssociation($user);
@@ -125,21 +135,32 @@ final class VaultController extends AbstractController
 
         $this->denyAccessUnlessGranted(VaultDocumentVoter::MANAGE, $document);
 
-        $file       = $request->files->get('file');
-        $expiresAt  = $this->parseExpiresAt($request->request->get('expiresAt') ?? $request->toArray()['expiresAt'] ?? null);
-        $label      = trim((string) ($request->request->get('label') ?? ''));
+        // Le formulaire est envoyé en multipart : seuls les champs présents sont modifiés.
+        $file = $request->files->get('file');
+        if (null !== $file && !$file instanceof UploadedFile) {
+            return $this->json(['message' => 'Le fichier est invalide.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
+        $updateExpiry = $request->request->has('expiresAt');
+        $expiresAt = $updateExpiry ? $this->parseExpiresAt($request->request->get('expiresAt')) : null;
         if ('error' === $expiresAt) {
             return $this->json(['message' => 'La date d\'expiration est invalide (format attendu : YYYY-MM-DD).'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        // Mise à jour du fichier si un nouveau fichier est fourni.
-        if (null !== $file) {
+        $label = trim((string) $request->request->get('label', ''));
+        if (mb_strlen($label) > 255) {
+            return $this->json(['message' => 'Le libellé ne peut pas dépasser 255 caractères.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Mise à jour du fichier si un nouveau fichier est fourni ; l’ancien est effacé après l’enregistrement.
+        $previousPath = null;
+        if ($file instanceof UploadedFile) {
             try {
                 $stored = $this->documentStorage->store($file);
             } catch (\InvalidArgumentException $e) {
                 return $this->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
+            $previousPath = $document->getFichierUrl();
             $document->setFichierUrl($stored['path']);
             $document->setFichierMetadata((string) json_encode([
                 'originalName' => $stored['originalName'],
@@ -148,16 +169,17 @@ final class VaultController extends AbstractController
             ]));
         }
 
-        if ('' !== $label && mb_strlen($label) <= 255) {
+        if ('' !== $label) {
             $document->setLabel($label);
         }
 
-        if ($expiresAt instanceof \DateTimeImmutable || null === $expiresAt) {
-            $document->setExpiresAt($expiresAt);
+        if ($updateExpiry) {
+            $document->setExpiresAt($expiresAt instanceof \DateTimeImmutable ? $expiresAt : null);
         }
 
         $document->setUpdatedAt(new \DateTimeImmutable());
         $this->entityManager->flush();
+        $this->removeStoredFile($previousPath);
 
         return $this->json($this->serialize($document));
     }
@@ -181,9 +203,11 @@ final class VaultController extends AbstractController
 
         $this->denyAccessUnlessGranted(VaultDocumentVoter::MANAGE, $document);
 
-        // Soft-delete : le fichier physique est conservé.
+        // La ligne reste (suppression logique) mais le fichier, qui peut contenir un RIB ou des
+        // données personnelles, est effacé du disque : rien ne permet plus de le retélécharger.
         $document->setDeletedAt(new \DateTimeImmutable());
         $this->entityManager->flush();
+        $this->removeStoredFile($document->getFichierUrl());
 
         return $this->json(null, Response::HTTP_NO_CONTENT);
     }
@@ -256,6 +280,19 @@ final class VaultController extends AbstractController
         }
 
         return $association;
+    }
+
+    /** Efface un fichier remplacé ou supprimé ; un échec ne doit pas annuler l’opération déjà enregistrée. */
+    private function removeStoredFile(?string $relativePath): void
+    {
+        if (null === $relativePath || '' === $relativePath) {
+            return;
+        }
+
+        try {
+            $this->documentStorage->delete($relativePath);
+        } catch (\RuntimeException) {
+        }
     }
 
     /**

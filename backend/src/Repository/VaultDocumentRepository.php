@@ -36,6 +36,17 @@ class VaultDocumentRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    public function countActiveByAssociation(Association $association): int
+    {
+        return (int) $this->createQueryBuilder('v')
+            ->select('COUNT(v.id)')
+            ->where('v.association = :association')
+            ->andWhere('v.deletedAt IS NULL')
+            ->setParameter('association', $association)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     /**
      * Vérifie qu'un VaultDocument appartient bien à l'association et est actif.
      */
