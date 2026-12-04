@@ -19,6 +19,7 @@ class AppSettings
     public const DEFAULT_ROOM_ONE_OFF_MAX_DAYS = 3;
     public const DEFAULT_EQUIPMENT_DESK_OPENING = '08:00';
     public const DEFAULT_EQUIPMENT_DESK_CLOSING = '19:00';
+    public const DEFAULT_SUPPORT_EMAIL = 'contact@ville-feytiat.fr';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -50,6 +51,16 @@ class AppSettings
 
     #[ORM\Column(type: Types::SMALLINT)]
     private int $equipmentDefaultMaxDays = Materiel::DEFAULT_MAX_CONSECUTIVE_DAYS;
+
+    /** Contact du service vie associative, proposé par l'assistant quand il ne sait pas répondre. */
+    #[ORM\Column(length: 180, options: ['default' => self::DEFAULT_SUPPORT_EMAIL])]
+    private string $supportEmail = self::DEFAULT_SUPPORT_EMAIL;
+
+    #[ORM\Column(length: 30, nullable: true)]
+    private ?string $supportPhone = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $supportHours = null;
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $updatedAt = null;
@@ -122,6 +133,28 @@ class AppSettings
         $this->equipmentPickupLocation = $pickupLocation;
         $this->equipmentMaxQuantityPerRequest = $maxQuantityPerRequest;
         $this->equipmentDefaultMaxDays = $defaultMaxDays;
+    }
+
+    public function getSupportEmail(): string
+    {
+        return $this->supportEmail;
+    }
+
+    public function getSupportPhone(): ?string
+    {
+        return $this->supportPhone;
+    }
+
+    public function getSupportHours(): ?string
+    {
+        return $this->supportHours;
+    }
+
+    public function updateSupportContact(string $email, ?string $phone, ?string $hours): void
+    {
+        $this->supportEmail = $email;
+        $this->supportPhone = $phone;
+        $this->supportHours = $hours;
     }
 
     public function getUpdatedAt(): ?\DateTimeImmutable

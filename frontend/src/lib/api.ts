@@ -17,3 +17,4 @@ export * from './api/settings';
 export * from './api/content';
 export * from './api/scheduleHistory';
 export * from './api/vault';
+export * from './api/chatbot';

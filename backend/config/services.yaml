@@ -15,6 +15,9 @@ parameters:
     app.pdf_logo_path: '%kernel.project_dir%/templates/pdf/logo-feytiat.svg'
     # Cookie de session réservé à HTTPS si JWT_COOKIE_SECURE n’est pas défini.
     app.jwt_cookie_secure_default: '1'
+    # Assistant Féo : sans clé Mistral définie, il fonctionne en mode simplifié.
+    env(MISTRAL_API_KEY): ''
+    env(MISTRAL_MODEL): 'mistral-small-latest'
 
 services:
     # default configuration for services in *this* file
@@ -26,6 +29,10 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/*/*.php'
+
+    # Assistant Féo : ses services sont regroupés dans un sous-dossier.
+    App\Service\Chatbot\:
+        resource: '../src/Service/Chatbot/*.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
