@@ -9,6 +9,7 @@ import AssociationAvatar from '@/components/layout/AssociationAvatar';
 import {
   IconAccueil,
   IconCampagne,
+  IconDocuments,
   IconEvenement,
   IconHistorique,
   IconMateriel,
@@ -69,6 +70,11 @@ const moduleItems: NavItemData[] = [
     root: 'evenements',
     name: 'Événements',
     icon: <IconEvenement className="h-6 w-6 shrink-0" />,
+  },
+  {
+    root: 'coffre-fort',
+    name: 'Mes documents',
+    icon: <IconDocuments className="h-6 w-6 shrink-0" />,
   },
   {
     root: 'historique',
