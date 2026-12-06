@@ -126,10 +126,13 @@ export type EquipmentReservationLineInput = {
   quantite: number;
 };
 
+export type BookingPeriod = 'morning' | 'afternoon' | 'evening' | 'full_day';
+
 export type EquipmentReservationInput = {
   motifEvenement: string;
   dateRetrait: string;
   dateRestitution: string;
+  periode: BookingPeriod;
   lignes: EquipmentReservationLineInput[];
 };
 
@@ -139,6 +142,7 @@ export type EquipmentReservation = {
   motifEvenement: string | null;
   dateRetrait: string | null;
   dateRestitution: string | null;
+  periode: BookingPeriod | null;
   lignes: Array<{
     materielId: number | null;
     designation: string | null;
@@ -243,6 +247,7 @@ export type AssociationRequestSummary = {
   type: RequestType;
   typeLabel: string;
   intitule: string;
+  periode?: BookingPeriod | null;
   statut?: string | null;
   statusCategory: RequestStatusCategory;
   createdAt: string;
@@ -497,6 +502,7 @@ export type OccupiedSlot = {
   id: number;
   start: string;
   end: string;
+  periode?: BookingPeriod | null;
   statut: string;
   isPreReserved: boolean;
   /** Campagne de la demande ; null pour une réservation ponctuelle. */
@@ -515,6 +521,7 @@ export type CreateRoomReservationInput = {
   motifEvenement: string;
   dateDebut: string;
   dateFin: string;
+  periode?: BookingPeriod;
   capaciteAttendue?: number | null;
   justificatif?: File | null;
   /** Demande de campagne (arbitrée par la mairie) plutôt que réservation ponctuelle. */
@@ -527,6 +534,7 @@ export type RoomReservationResponse = {
   motifEvenement: string;
   dateDebut: string;
   dateFin: string;
+  periode: BookingPeriod | null;
   capaciteAttendue: number | null;
   createdAt: string;
   salle: PublicRoom | null;
@@ -583,6 +591,7 @@ export type CampaignRequest = {
   /** Heure locale sans décalage, par exemple 2027-06-01T18:00:00. */
   dateDebut: string | null;
   dateFin: string | null;
+  periode: BookingPeriod | null;
   decisionComment: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -750,6 +759,7 @@ export type AdminDashboardAgendaItem = {
   place: string | null;
   association: string | null;
   startsAt: string;
+  periode?: BookingPeriod | null;
 };
 
 export type AdminDashboard = {
@@ -817,6 +827,7 @@ export type ScheduleRoomAttribution = {
   start: string;
   end: string;
   hours: number;
+  periode: BookingPeriod | null;
   salle: { id: number; nom: string | null };
 };
 
@@ -827,6 +838,7 @@ export type ScheduleEquipmentAttribution = {
   motifEvenement: string | null;
   start: string;
   end: string;
+  periode: BookingPeriod | null;
   lignes: { materielId: number; designation: string | null; quantite: number }[];
 };
 

@@ -1,6 +1,6 @@
 import { addDays } from '@/lib/campaignPlanning';
 import type { EquipmentOccupancy, RoomBookingRules } from '@/lib/api/types';
-import type { AvailabilityContext, BusyInterval } from '@/lib/bookingAvailability';
+import type { PeriodAvailabilityContext, PeriodBusyInterval } from '@/lib/periodBooking';
 import { roomDayKey } from '@/lib/roomFilters';
 
 function engagedByDay(occupancy: EquipmentOccupancy): Map<string, number> {
@@ -20,7 +20,7 @@ function engagedByDay(occupancy: EquipmentOccupancy): Map<string, number> {
 export function buildEquipmentContext(
   occupancy: EquipmentOccupancy,
   clock: { today: string; nowMinutes: number },
-): AvailabilityContext {
+): PeriodAvailabilityContext {
   const rules: RoomBookingRules = {
     lastDay: occupancy.lastDay,
     maxDays: occupancy.maxConsecutiveDays,
@@ -31,17 +31,16 @@ export function buildEquipmentContext(
     blockedPeriods: [],
   };
 
-  const busy: BusyInterval[] = [];
+  const busy: PeriodBusyInterval[] = [];
   const limitedDays = new Set<string>();
   engagedByDay(occupancy).forEach((quantity, day) => {
-    if (quantity >= occupancy.stockTotal) busy.push({ start: `${day}T${occupancy.deskOpening}`, end: `${day}T${occupancy.deskClosing}` });
+    if (quantity >= occupancy.stockTotal) busy.push({ startDay: day, endDay: day, period: null });
     else limitedDays.add(day);
   });
 
-  return { rules, busy, limitedDays, ...clock };
+  return { rules, busy, limitedDays, today: clock.today };
 }
 
-/** Jour et heure choisis dans le navigateur → instant envoyé à l'API. */
-export function toEquipmentInstant(day: string, time: string): string {
-  return new Date(`${day}T${time}:00`).toISOString();
+export function toEquipmentDateRange(startDay: string, endDay: string): { start: string; end: string } {
+  return { start: startDay, end: endDay };
 }

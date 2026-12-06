@@ -57,6 +57,7 @@ export function createRoomReservation(
   body.append('motifEvenement', input.motifEvenement);
   body.append('dateDebut', input.dateDebut);
   body.append('dateFin', input.dateFin);
+  if (input.periode) body.append('periode', input.periode);
   if (input.capaciteAttendue !== undefined && input.capaciteAttendue !== null) {
     body.append('capaciteAttendue', String(input.capaciteAttendue));
   }

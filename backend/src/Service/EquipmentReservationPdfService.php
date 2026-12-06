@@ -134,6 +134,7 @@ final class EquipmentReservationPdfService
             'motif' => $reservation->getMotifEvenement(),
             'start' => $reservation->getDateRetrait()?->format('Y-m-d\TH:i:sP'),
             'end' => $reservation->getDateRestitution()?->format('Y-m-d\TH:i:sP'),
+            'period' => $reservation->getPeriode(),
             'caution' => $reservation->getCautionMontant(),
             'updatedAt' => $reservation->getUpdatedAt()?->format('Y-m-d\TH:i:s.uP'),
             'lines' => $lines,

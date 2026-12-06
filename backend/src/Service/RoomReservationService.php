@@ -11,6 +11,7 @@ use App\Entity\DocumentJustificatif;
 use App\Entity\ReservationSalle;
 use App\Entity\Salle;
 use App\Entity\User;
+use App\Enum\ReservationPeriod;
 use App\Exception\RoomBookingClosedException;
 use App\Exception\RoomReservationConflictException;
 use App\Message\SendRoomReservationNotificationMessage;
@@ -57,8 +58,18 @@ final class RoomReservationService
         ?int $capaciteAttendue = null,
         ?UploadedFile $justificatif = null,
         bool $forCampaign = false,
+        ?string $period = null,
     ): ReservationSalle {
         $campaign = $this->resolveCampaign($dateDebut, $dateFin, $forCampaign);
+        $isOneOff = null === $campaign;
+        if ($isOneOff) {
+            if (!ReservationPeriod::isValid($period)) {
+                throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+            }
+
+            $dateDebut = $dateDebut->setTime(0, 0);
+            $dateFin = $dateFin->setTime(23, 59, 59);
+        }
 
         $storedJustificatifPath = null;
 
@@ -73,6 +84,8 @@ final class RoomReservationService
                 $dateFin,
                 $capaciteAttendue,
                 $justificatif,
+                $period,
+                $isOneOff,
                 &$storedJustificatifPath,
             ): ReservationSalle {
                 // 1. Verrouillage pessimiste de la salle pour sérialiser les réservations concurrentes
@@ -88,15 +101,18 @@ final class RoomReservationService
 
                 // 2. Validation des contraintes temporelles
                 $now = new \DateTimeImmutable();
-                if ($dateDebut < $now) {
+                if ($isOneOff && $dateDebut->format('Y-m-d') < $now->format('Y-m-d')) {
+                    throw new \InvalidArgumentException('La réservation ne peut pas être effectuée dans le passé.');
+                }
+                if (!$isOneOff && $dateDebut < $now) {
                     throw new \InvalidArgumentException('La réservation ne peut pas être effectuée dans le passé.');
                 }
 
-                if ($dateFin <= $dateDebut) {
+                if ($dateFin < $dateDebut || (!$isOneOff && $dateFin == $dateDebut)) {
                     throw new \InvalidArgumentException('L’heure de fin doit être strictement postérieure à l’heure de début.');
                 }
 
-                $this->validateSlot($dateDebut, $dateFin, null === $campaign);
+                $this->validateSlot($dateDebut, $dateFin, $isOneOff, $period);
 
                 // 3. Validation du motif
                 $cleanMotif = trim($motif);
@@ -125,6 +141,11 @@ final class RoomReservationService
                         static fn (ReservationSalle $r): bool => $r->getCampaign()?->getId() !== $campaign->getId()
                             || CampaignRequestService::STATUS_ACCEPTED === $r->getStatut(),
                     ));
+                } else {
+                    $conflicts = array_values(array_filter(
+                        $conflicts,
+                        static fn (ReservationSalle $r): bool => ReservationPeriod::overlaps($period, $r->getPeriode()),
+                    ));
                 }
                 if ([] !== $conflicts) {
                     $conflictDetails = array_map(static fn (ReservationSalle $r): array => [
@@ -144,6 +165,7 @@ final class RoomReservationService
                 $reservation->setMotifEvenement($cleanMotif);
                 $reservation->setDateDebut($dateDebut);
                 $reservation->setDateFin($dateFin);
+                $reservation->setPeriode($period);
                 $reservation->setCapaciteAttendue($capaciteAttendue);
                 $reservation->setStatut('En attente de validation par la mairie');
                 // Une demande de campagne apparaît dans son suivi ; sans campagne, elle est ponctuelle.
@@ -279,7 +301,7 @@ final class RoomReservationService
         return null;
     }
 
-    private function validateSlot(\DateTimeImmutable $start, \DateTimeImmutable $end, bool $isOneOff): void
+    private function validateSlot(\DateTimeImmutable $start, \DateTimeImmutable $end, bool $isOneOff, ?string $period): void
     {
         $startDay = new \DateTimeImmutable($start->format('Y-m-d'));
         $endDay = new \DateTimeImmutable($end->format('Y-m-d'));
@@ -291,6 +313,14 @@ final class RoomReservationService
         $settings = $this->settings->current();
         if ($days > $settings->getRoomOneOffMaxDays()) {
             throw new \InvalidArgumentException(\sprintf('Une réservation ponctuelle dure au plus %d jour%s consécutif%2$s.', $settings->getRoomOneOffMaxDays(), $settings->getRoomOneOffMaxDays() > 1 ? 's' : ''));
+        }
+
+        if ($isOneOff) {
+            if (!ReservationPeriod::isValid($period)) {
+                throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+            }
+
+            return;
         }
 
         $opening = $settings->getRoomOpeningHour() * 60;

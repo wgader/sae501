@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { IconCheck } from '@/components/ui/icons';
 import { AGENDA_TYPES, agendaDate, agendaHref } from '@/lib/adminDashboard';
 import type { AdminDashboardAgendaItem } from '@/lib/api/types';
+import { formatBookingPeriod } from '@/lib/periodBooking';
 import { toneDotVariants } from './toneVariants';
 
 /** Salles occupées, matériel à remettre et évènements des sept prochains jours. */
@@ -35,7 +36,7 @@ export default function AgendaList({ items }: { items: AdminDashboardAgendaItem[
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-meta font-semibold text-muted">
                   <span className={toneDotVariants({ tone: type.tone })} aria-hidden="true" />
-                  {type.label} · {time}
+                  {type.label} · {item.periode ? formatBookingPeriod(item.periode) : time}
                 </p>
                 <p className="mt-0.5 truncate text-body-sm font-bold text-ink group-hover:text-primary">{item.title}</p>
                 {details && <p className="truncate text-meta text-muted">{details}</p>}

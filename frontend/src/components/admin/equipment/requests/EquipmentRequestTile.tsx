@@ -10,7 +10,7 @@ import EquipmentPhoto from './EquipmentPhoto';
 export default function EquipmentRequestTile({ reservation }: { reservation: AdminEquipmentReservation }) {
   const badge = requestStatusBadge(reservation.statut);
   const [first, ...others] = reservation.lignes;
-  const period = formatBorrowPeriod(reservation.dateRetrait, reservation.dateRestitution);
+  const period = formatBorrowPeriod(reservation.dateRetrait, reservation.dateRestitution, reservation.periode);
 
   return (
     <Link

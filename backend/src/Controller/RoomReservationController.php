@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Entity\Association;
 use App\Entity\ReservationSalle;
 use App\Entity\User;
+use App\Enum\ReservationPeriod;
 use App\Exception\RoomBookingClosedException;
 use App\Exception\RoomReservationConflictException;
 use App\Service\AppSettingsService;
@@ -96,17 +97,26 @@ final class RoomReservationController extends AbstractController
 
         $startStr = $payload['dateDebut'] ?? null;
         $endStr = $payload['dateFin'] ?? null;
+        $period = $payload['periode'] ?? null;
 
         if (!is_string($startStr) || '' === trim($startStr) || !is_string($endStr) || '' === trim($endStr)) {
             return $this->json(
-                ['message' => 'Les horaires de début et de fin sont obligatoires.'],
+                ['message' => 'Les dates de début et de fin sont obligatoires.'],
                 Response::HTTP_BAD_REQUEST,
             );
         }
+        if (!$forCampaign && (!is_string($period) || !ReservationPeriod::isValid($period))) {
+            return $this->json(
+                ['message' => 'La période de réservation est obligatoire et invalide.'],
+                Response::HTTP_BAD_REQUEST,
+            );
+        }
+        $period = is_string($period) ? $period : null;
 
         try {
-            $dateDebut = new \DateTimeImmutable($startStr);
-            $dateFin = new \DateTimeImmutable($endStr);
+            $zone = new \DateTimeZone('Europe/Paris');
+            $dateDebut = new \DateTimeImmutable($startStr, $zone);
+            $dateFin = new \DateTimeImmutable($endStr, $zone);
         } catch (\Exception) {
             return $this->json(
                 ['message' => 'Le format des dates de début ou de fin est invalide.'],
@@ -145,6 +155,7 @@ final class RoomReservationController extends AbstractController
                 $capaciteAttendue,
                 $justificatif,
                 $forCampaign,
+                $forCampaign ? null : $period,
             );
 
             return $this->json(
@@ -197,6 +208,7 @@ final class RoomReservationController extends AbstractController
             'motifEvenement' => $reservation->getMotifEvenement(),
             'dateDebut' => $reservation->getDateDebut()?->format(\DateTimeInterface::ATOM),
             'dateFin' => $reservation->getDateFin()?->format(\DateTimeInterface::ATOM),
+            'periode' => $reservation->getPeriode(),
             'capaciteAttendue' => $reservation->getCapaciteAttendue(),
             'createdAt' => $reservation->getCreatedAt()?->format(\DateTimeInterface::ATOM),
             'campaignId' => $reservation->getCampaign()?->getId(),

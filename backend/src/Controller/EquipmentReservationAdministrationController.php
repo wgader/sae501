@@ -105,6 +105,7 @@ final class EquipmentReservationAdministrationController extends AbstractControl
             'motifEvenement' => $reservation->getMotifEvenement(),
             'dateRetrait' => $reservation->getDateRetrait()?->format(\DateTimeInterface::ATOM),
             'dateRestitution' => $reservation->getDateRestitution()?->format(\DateTimeInterface::ATOM),
+            'periode' => $reservation->getPeriode(),
             'createdAt' => $reservation->getCreatedAt()?->format(\DateTimeInterface::ATOM),
             'updatedAt' => $reservation->getUpdatedAt()?->format(\DateTimeInterface::ATOM),
             'noteInterne' => $reservation->getNoteInterne(),

@@ -101,6 +101,7 @@ final class RoomAvailabilityController extends AbstractController
                 'id' => $res->getId(),
                 'start' => $res->getDateDebut()?->format(\DateTimeInterface::ATOM),
                 'end' => $res->getDateFin()?->format(\DateTimeInterface::ATOM),
+                'periode' => $res->getPeriode(),
                 'statut' => $statut,
                 'isPreReserved' => $isPreReserved,
                 // Une demande de campagne en attente n’empêche pas une autre association de viser le même créneau.
