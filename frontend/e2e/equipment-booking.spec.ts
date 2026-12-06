@@ -78,15 +78,17 @@ test.describe('Réservation de matériel', () => {
         await expect(dayButton(page, 15)).toBeDisabled();
         await expect(page.getByRole('button', { name: new RegExp(` 20 ${monthLabel}, stock limité`) })).toBeEnabled();
 
+        const recap = page.getByRole('complementary', { name: 'Votre réservation' });
         await dayButton(page, 3).click();
         await dayButton(page, 5).click();
-        await expect(page.getByText('3 jours', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Matin', exact: true }).click();
+        await expect(recap.getByText('3 jours', { exact: true })).toBeVisible();
 
         // Au-delà de trois jours, le clic recommence la sélection au lieu d'allonger la période.
         await dayButton(page, 8).click();
         await dayButton(page, 12).click();
-        await expect(page.getByText('3 h', { exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Après-midi', exact: true }).click();
+        await expect(recap.getByText('1 jour', { exact: true })).toBeVisible();
 
         await expect(page.getByText('1 disponible sur cette période')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Augmenter la quantité' })).toBeDisabled();
@@ -105,7 +107,7 @@ test.describe('Réservation de matériel', () => {
         await page.getByRole('button', { name: 'Matin', exact: true }).click();
 
         const recap = page.getByRole('complementary', { name: 'Votre réservation' });
-        await expect(recap.getByText('Matin', { exact: true })).toBeVisible();
+        await expect(recap.getByRole('definition').getByText('Matin', { exact: true })).toBeVisible();
         await expect(recap.getByText('2 jours', { exact: true })).toBeVisible();
     });
 });

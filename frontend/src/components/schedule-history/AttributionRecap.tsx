@@ -7,7 +7,7 @@ import RecapBarList from './RecapBarList';
 /** Bilan de l’année dans une seule carte : chiffres clés puis répartition par salle et par matériel. */
 export default function AttributionRecap({ year }: { year: ScheduleHistoryYear }) {
   const periodReservations = year.attributions.filter(
-    (attribution) => attribution.type === 'salle' && attribution.periode !== null,
+    (attribution) => attribution.type === 'salle' && Boolean(attribution.periode),
   ).length;
 
   return (

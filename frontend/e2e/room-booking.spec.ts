@@ -174,7 +174,7 @@ test.describe('Choix d’une salle', () => {
         // Au-delà de trois jours, le clic commence une nouvelle sélection.
         await dayButton(page, 8).click();
         await dayButton(page, 12).click();
-        await expect(page.getByText('3 h', { exact: true })).toBeVisible();
+        await expect(page.getByRole('group', { name: /Période · .* 12 / })).toBeVisible();
         await page.getByRole('button', { name: 'Soirée', exact: true }).click();
         await expect(page.getByText('Période sélectionnée : Soirée')).toBeVisible();
     });
