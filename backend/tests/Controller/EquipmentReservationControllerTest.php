@@ -32,7 +32,7 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
         $this->assertResponseStatusCodeSame(201);
     }
 
-    public function testPickupAndReturnFollowTheLendingDeskHours(): void
+    public function testPeriodReservationDoesNotRequireLendingDeskHours(): void
     {
         $this->authenticateMember();
         $equipment = $this->createEquipment();
@@ -41,24 +41,31 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
         $this->em->persist($settings);
         $this->em->flush();
 
-        $this->reserve($equipment, '+10 days 08:30', '+11 days 11:00');
-        $this->assertResponseStatusCodeSame(422);
-        self::assertSame('Le retrait se fait entre 09h00 et 12h00.', $this->message());
+        $this->reserve($equipment, '+10 days 07:00', '+11 days 22:00', period: 'evening');
+        $this->assertResponseStatusCodeSame(201);
+        $reservation = $this->em->getRepository(ReservationMateriel::class)->findOneBy(['motifEvenement' => 'Fête de quartier']);
+        self::assertSame('evening', $reservation?->getPeriode());
+        self::assertSame('00:00:00', $reservation?->getDateRetrait()?->format('H:i:s'));
+        self::assertSame('23:59:59', $reservation?->getDateRestitution()?->format('H:i:s'));
 
-        $this->reserve($equipment, '+10 days 09:00', '+11 days 14:00');
-        $this->assertResponseStatusCodeSame(422);
-        self::assertSame('La restitution se fait entre 09h00 et 12h00.', $this->message());
-
-        $this->reserve($equipment, '+10 days 09:00', '+11 days 12:00', quantity: 3);
+        $this->reserve($equipment, '+15 days 09:00', '+16 days 12:00', quantity: 3);
         $this->assertResponseStatusCodeSame(422);
         self::assertStringContainsString('2 unités par équipement', $this->message());
-
-        $this->reserve($equipment, '+10 days 09:00', '+11 days 12:00', quantity: 2);
-        $this->assertResponseStatusCodeSame(201);
 
         $this->client->request('GET', '/api/equipment/'.$equipment->getId().'/occupancy');
         $data = json_decode((string) $this->client->getResponse()->getContent(), true);
         self::assertSame(['09:00', '12:00', 'Services techniques', 2], [$data['deskOpening'], $data['deskClosing'], $data['pickupLocation'], $data['maxQuantityPerRequest']]);
+    }
+
+    public function testReservationRequiresAValidPeriod(): void
+    {
+        $this->authenticateMember();
+        $equipment = $this->createEquipment();
+
+        $this->reserve($equipment, '+10 days 09:00', '+11 days 12:00', period: 'night');
+
+        $this->assertResponseStatusCodeSame(422);
+        self::assertSame('La période de réservation est invalide.', $this->message());
     }
 
     public function testReservationCannotStartMoreThanAYearAhead(): void
@@ -142,14 +149,15 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
         return $equipment;
     }
 
-    /** Les heures sont celles du formulaire, en heure de Paris. */
-    private function reserve(Materiel $equipment, string $start, string $end, int $quantity = 1): void
+    /** Les dates sont celles du formulaire, en heure de Paris. */
+    private function reserve(Materiel $equipment, string $start, string $end, int $quantity = 1, string $period = 'afternoon'): void
     {
         $paris = new \DateTimeZone('Europe/Paris');
         $this->requestJson('POST', '/api/equipment/reservations', [
             'motifEvenement' => 'Fête de quartier',
             'dateRetrait' => (new \DateTimeImmutable($start, $paris))->format(\DateTimeInterface::ATOM),
             'dateRestitution' => (new \DateTimeImmutable($end, $paris))->format(\DateTimeInterface::ATOM),
+            'periode' => $period,
             'lignes' => [['materielId' => $equipment->getId(), 'quantite' => $quantity]],
         ]);
     }

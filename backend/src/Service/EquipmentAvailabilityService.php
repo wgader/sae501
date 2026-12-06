@@ -9,6 +9,8 @@ use App\Repository\ReservationMaterielRepository;
 
 final class EquipmentAvailabilityService
 {
+    private const LOCAL_TIMEZONE = 'Europe/Paris';
+
     public function __construct(
         private readonly MaterielRepository $materielRepository,
         private readonly ReservationMaterielRepository $reservationRepository,
@@ -31,12 +33,15 @@ final class EquipmentAvailabilityService
     {
         $start = $this->parseDate($startValue, 'La date de début est invalide.');
         $end = $this->parseDate($endValue, 'La date de fin est invalide.');
+        $zone = new \DateTimeZone(self::LOCAL_TIMEZONE);
+        $start = $start->setTimezone($zone)->setTime(0, 0);
+        $end = $end->setTimezone($zone)->setTime(23, 59, 59);
 
-        if ($start < new \DateTimeImmutable()) {
+        if ($start->format('Y-m-d') < (new \DateTimeImmutable('now', $zone))->format('Y-m-d')) {
             throw new \InvalidArgumentException('La date de retrait ne peut pas être passée.');
         }
 
-        if ($end <= $start) {
+        if ($end < $start) {
             throw new \InvalidArgumentException('La date de restitution doit être postérieure à la date de retrait.');
         }
 

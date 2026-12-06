@@ -92,8 +92,9 @@
         <div class="cell">
             <section class="card">
                 <h2>Période d'emprunt</h2>
-                <p><span class="label">Mise à disposition</span><br><strong>{{ reservation.dateRetrait|date('d/m/Y à H:i', 'Europe/Paris') }}</strong></p>
-                <p style="margin-top: 4pt"><span class="label">Retour</span><br><strong>{{ reservation.dateRestitution|date('d/m/Y à H:i', 'Europe/Paris') }}</strong></p>
+                <p><span class="label">Période souhaitée</span><br><strong>{{ reservation.periodeLabel ?: 'À convenir' }}</strong></p>
+                <p style="margin-top: 4pt"><span class="label">Du</span><br><strong>{{ reservation.dateRetrait|date('d/m/Y', 'Europe/Paris') }}</strong></p>
+                <p style="margin-top: 4pt"><span class="label">Au</span><br><strong>{{ reservation.dateRestitution|date('d/m/Y', 'Europe/Paris') }}</strong></p>
                 <p style="margin-top: 4pt"><span class="label">Caution</span><br><strong>{{ reservation.cautionMontant ? reservation.cautionMontant|number_format(2, ',', ' ') ~ ' €' : '—' }}</strong></p>
             </section>
         </div>

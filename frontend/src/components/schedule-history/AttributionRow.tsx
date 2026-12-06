@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ScheduleAttribution } from '@/lib/api';
 import { IconMateriel, IconSalle } from '@/components/ui/icons';
 import { attributionTitle, dateBadge, formatDayRange, formatHours, formatTimeRange } from '@/lib/scheduleHistory';
+import { formatBookingPeriod } from '@/lib/periodBooking';
 import AttributionStatusBadge from './AttributionStatusBadge';
 import { ATTRIBUTION_LABELS, attributionIconVariants } from './attributionTone';
 
@@ -14,9 +15,11 @@ interface AttributionRowProps {
 /** Une salle ou un prêt de matériel : date, quoi, quand, pourquoi, statut. */
 export default function AttributionRow({ attribution, annexHref }: AttributionRowProps) {
   const date = dateBadge(attribution.start);
-  const when = attribution.type === 'salle'
-    ? `${formatTimeRange(attribution.start, attribution.end)} · ${formatHours(attribution.hours)}`
-    : formatDayRange(attribution.start, attribution.end);
+  const when = attribution.periode
+    ? `${formatDayRange(attribution.start, attribution.end)} · ${formatBookingPeriod(attribution.periode)}`
+    : attribution.type === 'salle'
+      ? `${formatTimeRange(attribution.start, attribution.end)} · ${formatHours(attribution.hours)}`
+      : formatDayRange(attribution.start, attribution.end);
 
   return (
     <article className="flex flex-wrap gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:items-center sm:p-5">

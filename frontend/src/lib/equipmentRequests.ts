@@ -1,5 +1,6 @@
 import type { AdminEquipmentReservation, AssociationStatus } from '@/lib/api';
 import { mapRequestStatus, requestStatusToAssociationStatus, REQUEST_STATUS_LABELS } from '@/lib/requestStatus';
+import { formatBookingPeriod } from '@/lib/periodBooking';
 
 /** Badge d’une demande : statut ramené à l’un des trois états communs. */
 export function requestStatusBadge(statut: AdminEquipmentReservation['statut']): { status: AssociationStatus; label: string } {
@@ -14,10 +15,12 @@ const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'sho
 const fullDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' });
 
 /** « 12 déc. → 13 déc. 2026 » : période d’emprunt. */
-export function formatBorrowPeriod(start: string | null, end: string | null): string | null {
+export function formatBorrowPeriod(start: string | null, end: string | null, period?: AdminEquipmentReservation['periode']): string | null {
   if (!start) return null;
-  if (!end) return fullDate.format(new Date(start));
-  return `${shortDate.format(new Date(start))} → ${fullDate.format(new Date(end))}`;
+  const dateRange = end
+    ? `${shortDate.format(new Date(start))} → ${fullDate.format(new Date(end))}`
+    : fullDate.format(new Date(start));
+  return period ? `${dateRange} · ${formatBookingPeriod(period)}` : dateRange;
 }
 
 /** « Déposée le 3 déc. 2026 » */

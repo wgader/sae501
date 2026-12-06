@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enum\ReservationPeriod;
 use App\Repository\ReservationSalleRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -53,6 +54,9 @@ class ReservationSalle
     #[ORM\Column(name: 'date_fin', type: Types::DATETIME_IMMUTABLE)]
     #[Assert\NotNull(message: 'La date de fin est obligatoire.')]
     private ?\DateTimeImmutable $dateFin = null;
+
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $periode = null;
 
     #[ORM\Column(name: 'capacite_attendue', type: Types::INTEGER, nullable: true)]
     private ?int $capaciteAttendue = null;
@@ -151,6 +155,18 @@ class ReservationSalle
         return $this;
     }
 
+    public function getPeriode(): ?string
+    {
+        return $this->periode;
+    }
+
+    public function setPeriode(?string $periode): static
+    {
+        $this->periode = $periode;
+
+        return $this;
+    }
+
     public function getCapaciteAttendue(): ?int
     {
         return $this->capaciteAttendue;
@@ -236,7 +252,7 @@ class ReservationSalle
         return $this;
     }
 
-    /** « le 15/12/2026 de 09h00 à 12h00 », ou « du 15/12/2026 à 09h00 au 17/12/2026 à 18h00 ». */
+    /** « le 15/12/2026 · Matin », or the exact legacy interval when no period was recorded. */
     public function getSlotLabel(): string
     {
         $start = $this->dateDebut;
@@ -245,8 +261,17 @@ class ReservationSalle
             return '';
         }
 
+        $periodLabel = ReservationPeriod::label($this->periode);
         if ($start->format('Y-m-d') === $end->format('Y-m-d')) {
+            if (null !== $periodLabel) {
+                return \sprintf('le %s · %s', $start->format('d/m/Y'), $periodLabel);
+            }
+
             return \sprintf('le %s de %s à %s', $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi'));
+        }
+
+        if (null !== $periodLabel) {
+            return \sprintf('du %s au %s · %s', $start->format('d/m/Y'), $end->format('d/m/Y'), $periodLabel);
         }
 
         return \sprintf('du %s à %s au %s à %s', $start->format('d/m/Y'), $start->format('H\hi'), $end->format('d/m/Y'), $end->format('H\hi'));

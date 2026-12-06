@@ -86,24 +86,26 @@ test.describe('Réservation de matériel', () => {
         await dayButton(page, 8).click();
         await dayButton(page, 12).click();
         await expect(page.getByText('3 h', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Après-midi', exact: true }).click();
 
         await expect(page.getByText('1 disponible sur cette période')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Augmenter la quantité' })).toBeDisabled();
         await expect(page.getByRole('button', { name: 'Valider la demande' })).toBeDisabled();
     });
 
-    test('Les horaires, le lieu et la quantité suivent les réglages de la mairie', async ({ page }) => {
+    test('Le récapitulatif reprend les dates et la période demandée', async ({ page }) => {
         await mockApi(page, { deskOpening: '09:00', deskClosing: '12:00', pickupLocation: 'Centre technique municipal', maxQuantityPerRequest: 1 });
         await page.goto('/materiel/reserver?id=5');
 
-        await expect(page.getByText('Service de prêt ouvert de 09h00 à 12h00 · Centre technique municipal')).toBeVisible();
+        await expect(page.getByText(/Horaires habituels du service : 09h00 à 12h00/)).toBeVisible();
+        await expect(page.getByText(/Centre technique municipal/)).toBeVisible();
         await page.getByRole('button', { name: 'Mois suivant' }).click();
         await dayButton(page, 3).click();
         await dayButton(page, 4).click();
+        await page.getByRole('button', { name: 'Matin', exact: true }).click();
 
-        // Le créneau proposé reste dans les horaires du service : retrait à l'ouverture, restitution à la fermeture.
         const recap = page.getByRole('complementary', { name: 'Votre réservation' });
-        await expect(recap.getByText(/à 09h00$/)).toBeVisible();
-        await expect(recap.getByText(/à 12h00$/)).toBeVisible();
+        await expect(recap.getByText('Matin', { exact: true })).toBeVisible();
+        await expect(recap.getByText('2 jours', { exact: true })).toBeVisible();
     });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import SlotPicker from '@/components/booking/SlotPicker';
 import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
@@ -9,14 +10,22 @@ import EquipmentQuantitySelector from '@/components/equipment/EquipmentQuantityS
 import EquipmentReservationPanel from '@/components/equipment/reservation/EquipmentReservationPanel';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
+import RequestSuccessModal from '@/components/ui/RequestSuccessModal';
 import { IconArrowLeft, IconCampagne, IconMateriel } from '@/components/ui/icons';
 import { useEquipmentOccupancy } from '@/hooks/useEquipmentOccupancy';
 import { useEquipmentPeriodStock } from '@/hooks/useEquipmentPeriodStock';
 import { ApiError, createEquipmentReservation } from '@/lib/api';
 import type { Equipment } from '@/lib/api/types';
-import { EMPTY_SLOT, formatTime, isSlotComplete, normalizeSlot, readBookingClock, type SlotSelection } from '@/lib/bookingAvailability';
+import { formatLongDay, formatTime, readBookingClock } from '@/lib/bookingAvailability';
 import { useEquipmentCategories } from '@/hooks/useEquipmentCategories';
-import { buildEquipmentContext, toEquipmentInstant } from '@/lib/equipmentOccupancy';
+import { buildEquipmentContext, toEquipmentDateRange } from '@/lib/equipmentOccupancy';
+import {
+  EMPTY_PERIOD_SLOT,
+  formatBookingPeriod,
+  isPeriodSlotComplete,
+  normalizePeriodSlot,
+  type PeriodSlotSelection,
+} from '@/lib/periodBooking';
 import { logger } from '@/lib/logger';
 
 interface EquipmentReservationViewProps {
@@ -26,11 +35,12 @@ interface EquipmentReservationViewProps {
 /** Réservation d'un équipement : période sur le calendrier, quantité, puis motif. */
 export default function EquipmentReservationView({ equipment }: EquipmentReservationViewProps) {
   const motifId = useId();
+  const router = useRouter();
   const [clock] = useState(readBookingClock);
   const occupancy = useEquipmentOccupancy(equipment.id);
   const { labelOf } = useEquipmentCategories();
 
-  const [rawSlot, setRawSlot] = useState<SlotSelection>(EMPTY_SLOT);
+  const [rawSlot, setRawSlot] = useState<PeriodSlotSelection>(EMPTY_PERIOD_SLOT);
   const [requestedQuantity, setRequestedQuantity] = useState(1);
   const [motif, setMotif] = useState('');
   const [stockVersion, setStockVersion] = useState(0);
@@ -42,34 +52,36 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
     () => (occupancy.occupancy ? buildEquipmentContext(occupancy.occupancy, clock) : null),
     [occupancy.occupancy, clock],
   );
-  const slot = useMemo(() => (context ? normalizeSlot(rawSlot, context) : EMPTY_SLOT), [rawSlot, context]);
+  const slot = useMemo(() => (context ? normalizePeriodSlot(rawSlot, context) : EMPTY_PERIOD_SLOT), [rawSlot, context]);
 
-  const start = isSlotComplete(slot) ? toEquipmentInstant(slot.startDay, slot.startTime) : null;
-  const end = isSlotComplete(slot) ? toEquipmentInstant(slot.endDay, slot.endTime) : null;
+  const dateRange = isPeriodSlotComplete(slot) ? toEquipmentDateRange(slot.startDay, slot.endDay) : null;
+  const start = dateRange?.start ?? null;
+  const end = dateRange?.end ?? null;
   const stock = useEquipmentPeriodStock(equipment.id, start, end, stockVersion);
 
   const requestLimit = occupancy.occupancy?.maxQuantityPerRequest ?? null;
   const maximum = Math.min(stock.available ?? 0, requestLimit ?? Number.POSITIVE_INFINITY);
   const quantity = Math.max(1, Math.min(requestedQuantity, maximum));
   const hasStock = stock.available !== null && stock.available > 0;
-  const canSubmit = isSlotComplete(slot) && hasStock && motif.trim().length > 0 && !stock.loading && !isSubmitting;
+  const canSubmit = isPeriodSlotComplete(slot) && hasStock && motif.trim().length > 0 && !stock.loading && !isSubmitting;
 
   let hint: string | null = null;
-  if (!isSlotComplete(slot)) hint = 'Choisissez vos dates de retrait et de restitution.';
+  if (!isPeriodSlotComplete(slot)) hint = 'Choisissez vos dates et la période souhaitée.';
   else if (stock.available === 0) hint = 'Aucune unité disponible sur cette période.';
   else if (motif.trim().length === 0) hint = 'Indiquez le motif de votre événement.';
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canSubmit || !start || !end) return;
+    if (!canSubmit || !dateRange || !isPeriodSlotComplete(slot)) return;
 
     setIsSubmitting(true);
     setError(null);
     try {
       await createEquipmentReservation({
         motifEvenement: motif.trim(),
-        dateRetrait: start,
-        dateRestitution: end,
+        dateRetrait: dateRange.start,
+        dateRestitution: dateRange.end,
+        periode: slot.period,
         lignes: [{ materielId: equipment.id, quantite: quantity }],
       });
       setIsCreated(true);
@@ -86,24 +98,19 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
     }
   };
 
-  if (isCreated) {
+  if (isCreated && isPeriodSlotComplete(slot)) {
     return (
-      <Notice
-        tone="success"
-        title="Demande envoyée"
-        action={
-          <div className="flex flex-wrap gap-3">
-            <Link href="/historique" className="text-meta font-bold uppercase tracking-label text-primary hover:underline">
-              Voir mes démarches
-            </Link>
-            <Link href="/materiel" className="text-meta font-bold uppercase tracking-label text-ink hover:underline">
-              Retour au catalogue
-            </Link>
-          </div>
-        }
-      >
-        Votre demande pour {quantity} × {equipment.designation} est en attente de validation par la mairie.
-      </Notice>
+      <RequestSuccessModal
+        isOpen={isCreated}
+        onClose={() => router.push('/materiel')}
+        title="Demande de matériel en attente de validation"
+        description={`Votre demande pour ${quantity} × ${equipment.designation}, ${
+          slot.startDay === slot.endDay
+            ? `le ${formatLongDay(slot.startDay)}`
+            : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
+        }, période ${formatBookingPeriod(slot.period)} a bien été enregistrée. Elle est en attente de validation par la mairie.`}
+        followHref="/historique"
+      />
     );
   }
 
@@ -158,11 +165,11 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                 <p role="status" className="text-body-sm text-muted">
                   {occupancy.loading && !context
                     ? 'Vérification des disponibilités…'
-                    : 'Touchez le jour de retrait, puis le jour de restitution.'}
+                    : 'Touchez le jour de retrait, puis le jour de restitution et choisissez une période.'}
                 </p>
                 {occupancy.occupancy && (
                   <p className="text-body-sm text-ink">
-                    Service de prêt ouvert de {formatTime(occupancy.occupancy.deskOpening)} à {formatTime(occupancy.occupancy.deskClosing)}
+                    Horaires habituels du service : {formatTime(occupancy.occupancy.deskOpening)} à {formatTime(occupancy.occupancy.deskClosing)}. La période se convient avec la mairie.
                     {occupancy.occupancy.pickupLocation && <> · {occupancy.occupancy.pickupLocation}</>}
                   </p>
                 )}
@@ -180,7 +187,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                   </Notice>
                 )}
                 {context && (
-                  <SlotPicker slot={slot} context={context} onChange={setRawSlot} startLabel="Retrait" endLabel="Restitution" partialLabel="Stock limité" />
+                  <SlotPicker slot={slot} context={context} onChange={setRawSlot} partialLabel="Stock limité" />
                 )}
               </section>
 
@@ -191,7 +198,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div role="status">
                     <p className="text-body-sm text-muted">
-                      {!isSlotComplete(slot) && 'Choisissez d’abord vos dates.'}
+                      {!isPeriodSlotComplete(slot) && 'Choisissez d’abord vos dates et une période.'}
                       {stock.loading && 'Vérification du stock…'}
                       {stock.failed && 'Stock impossible à vérifier.'}
                       {stock.available !== null && `${stock.available} disponible${stock.available > 1 ? 's' : ''} sur cette période`}

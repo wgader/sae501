@@ -102,6 +102,7 @@ final class RoomReservationJustificatifTest extends ControllerRouteTestCase
             'motifEvenement' => 'Assemblée générale',
             'dateDebut' => '2026-12-22T10:00:00+01:00',
             'dateFin' => '2026-12-22T13:00:00+01:00',
+            'periode' => 'afternoon',
             'capaciteAttendue' => '90',
         ], ['justificatif' => $this->fixtures->pdf('assurance.pdf')], ['HTTP_ACCEPT' => 'application/json']);
     }

@@ -6,6 +6,10 @@ import RecapBarList from './RecapBarList';
 
 /** Bilan de l’année dans une seule carte : chiffres clés puis répartition par salle et par matériel. */
 export default function AttributionRecap({ year }: { year: ScheduleHistoryYear }) {
+  const periodReservations = year.attributions.filter(
+    (attribution) => attribution.type === 'salle' && attribution.periode !== null,
+  ).length;
+
   return (
     <section aria-labelledby={`recap-${year.year}`} className="rounded-card border border-line bg-white p-5 sm:p-6">
       <h3 id={`recap-${year.year}`} className="text-xs font-bold uppercase tracking-wider text-ink">Bilan {year.year}</h3>
@@ -15,10 +19,13 @@ export default function AttributionRecap({ year }: { year: ScheduleHistoryYear }
           <div className="flex items-center gap-3">
             <span className={attributionIconVariants({ type: 'salle' })} aria-hidden="true"><IconSalle /></span>
             <div>
-              <dt className="text-caption font-bold uppercase tracking-label text-muted">Salles</dt>
+              <dt className="text-caption font-bold uppercase tracking-label text-muted">Heures exactes hors périodes</dt>
               <dd className="text-body font-black text-ink">
                 {formatHours(year.roomHoursGranted)}
-                <span className="ml-1 text-xs font-semibold text-muted">· {plural(year.roomReservationCount, 'créneau', 'créneaux')}</span>
+                <span className="ml-1 text-xs font-semibold text-muted">
+                  · {plural(year.roomReservationCount, 'créneau', 'créneaux')}
+                  {periodReservations > 0 && ` · ${periodReservations} par période`}
+                </span>
               </dd>
             </div>
           </div>
@@ -35,7 +42,7 @@ export default function AttributionRecap({ year }: { year: ScheduleHistoryYear }
         </dl>
 
         <RecapBarList
-          title="Heures par salle"
+          title="Heures exactes par salle"
           emptyLabel="Aucune salle cette année."
           rows={year.rooms.map((room) => ({ key: room.id, label: room.nom ?? 'Salle', value: room.hours, valueLabel: formatHours(room.hours) }))}
         />

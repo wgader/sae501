@@ -185,7 +185,8 @@ final class RoomReservationControllerTest extends WebTestCase
             'salleId' => $salle->getId(),
             'motifEvenement' => 'Entraînement',
             'dateDebut' => '2026-12-10T14:00:00+01:00',
-            'dateFin' => '2026-12-10T12:00:00+01:00',
+            'dateFin' => '2026-12-09T12:00:00+01:00',
+            'periode' => 'afternoon',
         ]);
         $this->assertResponseStatusCodeSame(400);
 
@@ -195,32 +196,35 @@ final class RoomReservationControllerTest extends WebTestCase
             'motifEvenement' => 'Passé',
             'dateDebut' => '2020-01-01T10:00:00+01:00',
             'dateFin' => '2020-01-01T12:00:00+01:00',
+            'periode' => 'afternoon',
         ]);
         $this->assertResponseStatusCodeSame(400);
     }
 
-    public function testCreateReservationFailsWhenOutsideOpeningHours(): void
+    public function testCreateReservationRequiresAValidPeriod(): void
     {
         [$user] = $this->createAssociationAndUser('Asso Danse');
         $salle = $this->createSalle('Salle C');
 
-        // Début avant 08h00
         $this->requestWithAuth($user, 'POST', '/api/rooms/reservations', [
             'salleId' => $salle->getId(),
-            'motifEvenement' => 'Répétition matinale',
-            'dateDebut' => '2026-12-15T06:00:00+01:00',
-            'dateFin' => '2026-12-15T09:00:00+01:00',
+            'motifEvenement' => 'Répétition',
+            'dateDebut' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d').'T06:00:00+01:00',
+            'dateFin' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d').'T23:30:00+01:00',
+            'periode' => 'night',
         ]);
         $this->assertResponseStatusCodeSame(400);
+    }
 
-        // Fin après 23h00
-        $this->requestWithAuth($user, 'POST', '/api/rooms/reservations', [
-            'salleId' => $salle->getId(),
-            'motifEvenement' => 'Soirée tardive',
-            'dateDebut' => '2026-12-15T21:00:00+01:00',
-            'dateFin' => '2026-12-15T23:30:00+01:00',
-        ]);
-        $this->assertResponseStatusCodeSame(400);
+    public function testOneOffReservationDoesNotRequireRoomOpeningHours(): void
+    {
+        [$user] = $this->createAssociationAndUser('Asso Matinale');
+        $salle = $this->createSalle('Salle C');
+
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Répétition', '+10 days', '01:00', '23:30', 'morning');
+
+        $this->assertResponseStatusCodeSame(201);
+        self::assertSame('morning', $this->responseData()['periode']);
     }
 
     public function testCreateReservationFailsWhenCapacityExceeded(): void
@@ -233,6 +237,7 @@ final class RoomReservationControllerTest extends WebTestCase
             'motifEvenement' => 'Concert public',
             'dateDebut' => '2026-12-20T14:00:00+01:00',
             'dateFin' => '2026-12-20T18:00:00+01:00',
+            'periode' => 'afternoon',
             'capaciteAttendue' => 80,
         ]);
         $this->assertResponseStatusCodeSame(400);
@@ -248,6 +253,7 @@ final class RoomReservationControllerTest extends WebTestCase
             'motifEvenement' => 'Assemblée Générale',
             'dateDebut' => '2026-12-22T10:00:00+01:00',
             'dateFin' => '2026-12-22T13:00:00+01:00',
+            'periode' => 'afternoon',
             'capaciteAttendue' => 90,
         ]);
 
@@ -255,6 +261,9 @@ final class RoomReservationControllerTest extends WebTestCase
         $data = json_decode($this->client->getResponse()->getContent(), true);
         $this->assertSame('En attente de validation par la mairie', $data['statut']);
         $this->assertSame('Assemblée Générale', $data['motifEvenement']);
+        $this->assertSame('afternoon', $data['periode']);
+        $this->assertSame('00:00:00', substr($data['dateDebut'], 11, 8));
+        $this->assertSame('23:59:59', substr($data['dateFin'], 11, 8));
         $this->assertNotNull($data['id']);
     }
 
@@ -280,12 +289,28 @@ final class RoomReservationControllerTest extends WebTestCase
             'motifEvenement' => 'Session adultes',
             'dateDebut' => '2026-12-23T15:00:00+01:00',
             'dateFin' => '2026-12-23T18:00:00+01:00',
+            'periode' => 'afternoon',
         ]);
 
         $this->assertResponseStatusCodeSame(409);
         $data = json_decode($this->client->getResponse()->getContent(), true);
         $this->assertSame('ROOM_SLOT_CONFLICT', $data['code']);
         $this->assertNotEmpty($data['conflicts']);
+    }
+
+    public function testDifferentPeriodsCanShareTheSameRoomDay(): void
+    {
+        [$user] = $this->createAssociationAndUser('Club Théâtre');
+        $salle = $this->createSalle('Salle Scène');
+
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Répétition du matin', '+10 days', '08:00', '12:00', 'morning');
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Répétition du soir', '+10 days', '18:00', '23:00', 'evening');
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->postSlot($user, '/api/rooms/reservations', $salle, 'Autre répétition du matin', '+10 days', '09:00', '11:00', 'morning');
+        $this->assertResponseStatusCodeSame(409);
     }
 
     public function testOneOffReservationIsNotAttachedToACampaign(): void
@@ -489,21 +514,6 @@ final class RoomReservationControllerTest extends WebTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
-    public function testSlotsFollowTheTenMinuteStepAndMinimumDuration(): void
-    {
-        [$user] = $this->createAssociationAndUser('Club Ponctuel');
-        $salle = $this->createSalle('Salle');
-
-        $this->postRange($user, $salle, '2026-12-08T18:12:00', '2026-12-08T19:00:00');
-        $this->assertResponseStatusCodeSame(400);
-
-        $this->postRange($user, $salle, '2026-12-08T18:10:00', '2026-12-08T18:20:00');
-        $this->assertResponseStatusCodeSame(400);
-
-        $this->postRange($user, $salle, '2026-12-08T18:10:00', '2026-12-08T18:40:00');
-        $this->assertResponseStatusCodeSame(201);
-    }
-
     public function testBookingRulesDescribeTheCalendar(): void
     {
         $this->createCampaign(Campaign::STATUS_PROGRAMMED, '+2 days', '+30 days');
@@ -533,18 +543,24 @@ final class RoomReservationControllerTest extends WebTestCase
             'motifEvenement' => 'Réservation',
             'dateDebut' => $start,
             'dateFin' => $end,
+            'periode' => 'afternoon',
         ]);
     }
 
-    private function postSlot(User $user, string $uri, Salle $salle, string $motif, string $dayOffset, string $start, string $end): void
+    private function postSlot(User $user, string $uri, Salle $salle, string $motif, string $dayOffset, string $start, string $end, string $period = 'afternoon'): void
     {
         $day = (new \DateTimeImmutable($dayOffset))->format('Y-m-d');
-        $this->requestWithAuth($user, 'POST', $uri, [
+        $payload = [
             'salleId' => $salle->getId(),
             'motifEvenement' => $motif,
             'dateDebut' => $day.'T'.$start.':00',
             'dateFin' => $day.'T'.$end.':00',
-        ]);
+        ];
+        if (self::CAMPAIGN_URI !== $uri) {
+            $payload['periode'] = $period;
+        }
+
+        $this->requestWithAuth($user, 'POST', $uri, $payload);
     }
 
     /**

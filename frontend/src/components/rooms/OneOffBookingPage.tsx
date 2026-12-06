@@ -18,14 +18,16 @@ import { useRoomSlotAvailability } from '@/hooks/useRoomSlotAvailability';
 import { getPublicRooms } from '@/lib/api/rooms';
 import type { PublicRoom } from '@/lib/api/types';
 import {
-  EMPTY_SLOT,
   formatLongDay,
   formatShortDay,
-  formatTime,
-  isSlotComplete,
   readBookingClock,
-  type AvailabilityContext,
 } from '@/lib/bookingAvailability';
+import {
+  EMPTY_PERIOD_SLOT,
+  formatBookingPeriod,
+  isPeriodSlotComplete,
+  type PeriodAvailabilityContext,
+} from '@/lib/periodBooking';
 import { DEFAULT_ROOM_FILTERS, countActiveRoomFilters, matchesRoomFilters } from '@/lib/roomFilters';
 import { readSession } from '@/lib/session';
 import { logger } from '@/lib/logger';
@@ -39,7 +41,7 @@ const RoomsMapView = dynamic(() => import('@/components/rooms/RoomsMapView'), {
   ),
 });
 
-const EMPTY_SEARCH: OneOffSearch = { slot: EMPTY_SLOT, attendees: '' };
+const EMPTY_SEARCH: OneOffSearch = { slot: EMPTY_PERIOD_SLOT, attendees: '' };
 
 type CatalogViewMode = 'grid' | 'map';
 
@@ -80,10 +82,10 @@ export default function OneOffBookingPage() {
     };
   }, []);
 
-  const searchedSlot = hasSearched && isSlotComplete(search.slot) ? search.slot : null;
+  const searchedSlot = hasSearched && isPeriodSlotComplete(search.slot) ? search.slot : null;
   const availability = useRoomSlotAvailability(rooms, searchedSlot);
 
-  const context = useMemo<AvailabilityContext | null>(
+  const context = useMemo<PeriodAvailabilityContext | null>(
     () => (rules ? { rules, busy: [], ...clock } : null),
     [rules, clock],
   );
@@ -150,11 +152,11 @@ export default function OneOffBookingPage() {
       ? formatShortDay(searchedSlot.startDay)
       : `${formatShortDay(searchedSlot.startDay)} → ${formatShortDay(searchedSlot.endDay)}`
     : 'Ajouter des dates';
-  const timesLabel = searchedSlot ? `${formatTime(searchedSlot.startTime)} – ${formatTime(searchedSlot.endTime)}` : 'Ajouter un horaire';
+  const periodLabel = searchedSlot ? formatBookingPeriod(searchedSlot.period) : 'Ajouter une période';
   const attendeesLabel = search.attendees === '' ? 'Combien ?' : `${search.attendees} pers.`;
   const segments = [
     { label: 'Dates', value: datesLabel },
-    { label: 'Horaires', value: timesLabel },
+    { label: 'Période', value: periodLabel },
     { label: 'Personnes', value: attendeesLabel },
   ];
 
@@ -274,7 +276,7 @@ export default function OneOffBookingPage() {
                     {formatShortDay(searchedSlot.startDay)}
                     {searchedSlot.startDay !== searchedSlot.endDay && ` → ${formatShortDay(searchedSlot.endDay)}`}
                     {' · '}
-                    {formatTime(searchedSlot.startTime)} – {formatTime(searchedSlot.endTime)}
+                    {formatBookingPeriod(searchedSlot.period)}
                   </p>
                 )}
               </div>
@@ -311,7 +313,7 @@ export default function OneOffBookingPage() {
                 Recherchez une salle disponible
               </h2>
               <p className="mx-auto mt-2 max-w-xl text-body-sm text-muted">
-                Sélectionnez vos dates, horaires et le nombre de personnes pour afficher les salles disponibles.
+                Sélectionnez vos dates, une période et le nombre de personnes pour afficher les salles disponibles.
               </p>
             </div>
           )}

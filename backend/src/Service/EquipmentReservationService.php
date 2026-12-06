@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\Association;
 use App\Entity\ReservationMateriel;
 use App\Entity\ReservationMaterielLigne;
+use App\Enum\ReservationPeriod;
 use App\Exception\EquipmentReservationConflictException;
 use App\Repository\MaterielRepository;
 use App\Repository\ReservationMaterielRepository;
@@ -35,17 +36,25 @@ final class EquipmentReservationService
         string $motif,
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
+        string $period,
         array $lines,
     ): ReservationMateriel {
         if ('' === $motif) {
             throw new \InvalidArgumentException("Le motif de l'événement est obligatoire.");
         }
 
-        $now = new \DateTimeImmutable();
-        if ($start < $now) {
+        if (!ReservationPeriod::isValid($period)) {
+            throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+        }
+
+        $zone = new \DateTimeZone(self::LOCAL_TIMEZONE);
+        $start = $start->setTimezone($zone)->setTime(0, 0);
+        $end = $end->setTimezone($zone)->setTime(23, 59, 59);
+        $now = new \DateTimeImmutable('now', $zone);
+        if ($start->format('Y-m-d') < $now->format('Y-m-d')) {
             throw new \InvalidArgumentException('La date de retrait ne peut pas être passée.');
         }
-        if ($end <= $start) {
+        if ($end < $start) {
             throw new \InvalidArgumentException('La date de restitution doit être postérieure à la date de retrait.');
         }
         if ($start > $now->modify(self::BOOKING_HORIZON)) {
@@ -54,7 +63,6 @@ final class EquipmentReservationService
         if ([] === $lines) {
             throw new \InvalidArgumentException('La réservation doit contenir au moins un équipement.');
         }
-        $this->assertDeskHours($start, $end);
         $this->assertQuantities($lines);
 
         $ids = array_map(static fn (array $line): int => $line['materielId'], $lines);
@@ -114,7 +122,8 @@ final class EquipmentReservationService
                 ->setAssociation($association)
                 ->setMotifEvenement($motif)
                 ->setDateRetrait($start)
-                ->setDateRestitution($end);
+                ->setDateRestitution($end)
+                ->setPeriode($period);
 
             foreach ($lines as $line) {
                 $reservation->addLigne(
@@ -146,23 +155,6 @@ final class EquipmentReservationService
         $lastDay = new \DateTimeImmutable($end->format('Y-m-d'));
 
         return (int) $firstDay->diff($lastDay)->days + 1;
-    }
-
-    /** Le retrait et la restitution se font aux heures du service de prêt, en heure de Paris. */
-    private function assertDeskHours(\DateTimeImmutable $start, \DateTimeImmutable $end): void
-    {
-        $settings = $this->settings->current();
-        $opening = AppSettingsService::toMinutes($settings->getEquipmentDeskOpening());
-        $closing = AppSettingsService::toMinutes($settings->getEquipmentDeskClosing());
-        $zone = new \DateTimeZone(self::LOCAL_TIMEZONE);
-
-        foreach (['Le retrait' => $start, 'La restitution' => $end] as $moment => $instant) {
-            $local = $instant->setTimezone($zone);
-            $minutes = (int) $local->format('G') * 60 + (int) $local->format('i');
-            if ($minutes < $opening || $minutes > $closing) {
-                throw new \InvalidArgumentException(\sprintf('%s se fait entre %s et %s.', $moment, str_replace(':', 'h', $settings->getEquipmentDeskOpening()), str_replace(':', 'h', $settings->getEquipmentDeskClosing())));
-            }
-        }
     }
 
     /**

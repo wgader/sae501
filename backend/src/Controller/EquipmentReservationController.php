@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\ReservationMateriel;
 use App\Entity\User;
+use App\Enum\ReservationPeriod;
 use App\Exception\EquipmentReservationConflictException;
 use App\Service\EquipmentReservationService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -47,8 +48,12 @@ final class EquipmentReservationController extends AbstractController
             $motif = $this->requiredString($payload, 'motifEvenement');
             $start = $this->parseDate($this->requiredString($payload, 'dateRetrait'), 'La date de retrait est invalide.');
             $end = $this->parseDate($this->requiredString($payload, 'dateRestitution'), 'La date de restitution est invalide.');
+            $period = $this->requiredString($payload, 'periode');
+            if (!ReservationPeriod::isValid($period)) {
+                throw new \InvalidArgumentException('La période de réservation est invalide.');
+            }
             $lines = $this->parseLines($payload['lignes'] ?? null);
-            $reservation = $this->reservationService->create($association, $motif, $start, $end, $lines);
+            $reservation = $this->reservationService->create($association, $motif, $start, $end, $period, $lines);
 
             return $this->json(self::serializeReservation($reservation), Response::HTTP_CREATED);
         } catch (EquipmentReservationConflictException $exception) {
@@ -74,7 +79,7 @@ final class EquipmentReservationController extends AbstractController
     private function parseDate(string $value, string $message): \DateTimeImmutable
     {
         try {
-            return new \DateTimeImmutable($value);
+            return new \DateTimeImmutable($value, new \DateTimeZone('Europe/Paris'));
         } catch (\Exception) {
             throw new \InvalidArgumentException($message);
         }
@@ -118,6 +123,7 @@ final class EquipmentReservationController extends AbstractController
             'motifEvenement' => $reservation->getMotifEvenement(),
             'dateRetrait' => $reservation->getDateRetrait()?->format(\DateTimeInterface::ATOM),
             'dateRestitution' => $reservation->getDateRestitution()?->format(\DateTimeInterface::ATOM),
+            'periode' => $reservation->getPeriode(),
             'lignes' => array_map(
                 static fn ($line): array => [
                     'materielId' => $line->getMateriel()?->getId(),

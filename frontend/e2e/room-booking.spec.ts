@@ -90,7 +90,7 @@ async function mockApi(page: Page, campaignOpen: boolean) {
             const endDay = url.searchParams.get('end')?.slice(0, 10) ?? '';
             const includesFullDay = startDay <= FULL_DAY && endDay >= FULL_DAY;
             const occupied = availability[1] === '2' && includesFullDay
-                ? [{ id: 9, start: `${FULL_DAY}T08:00:00+00:00`, end: `${FULL_DAY}T23:00:00+00:00`, statut: 'Validée', isPreReserved: false, campaignId: null }]
+                ? [{ id: 9, start: `${FULL_DAY}T00:00:00+00:00`, end: `${FULL_DAY}T23:59:59+00:00`, statut: 'Validée', isPreReserved: false, campaignId: null, periode: 'morning' }]
                 : [];
             return json({ room: ROOMS[0], start: '', end: '', occupiedSlots: occupied });
         }
@@ -107,6 +107,7 @@ test.describe('Choix d’une salle', () => {
         await page.getByRole('button', { name: /Sélectionner un créneau/ }).click();
         await page.getByRole('button', { name: 'Mois suivant' }).click();
         await dayButton(page, day).first().click();
+        await page.getByRole('button', { name: 'Après-midi', exact: true }).click();
         if (attendees !== undefined) {
             await page.getByLabel('Nombre de personnes').fill(String(attendees));
         }
@@ -155,14 +156,16 @@ test.describe('Choix d’une salle', () => {
         await expect(dayButton(page, 10).first()).toBeEnabled();
     });
 
-    test('Le calendrier barre les jours complets et limite la durée', async ({ page }) => {
+    test('Les périodes indisponibles sont bloquées et la durée reste limitée', async ({ page }) => {
         await mockApi(page, false);
         await page.goto('/salles');
         await searchForDay(page, 10);
         await page.locator('article', { hasText: 'Salle déjà réservée' }).getByRole('button', { name: /Réserver|Choisir cette salle/ }).click();
         await expect(page.getByRole('heading', { name: 'Choisissez votre créneau' })).toBeVisible();
 
-        await expect(dayButton(page, 15)).toBeDisabled();
+        await dayButton(page, 15).click();
+        await expect(page.getByRole('button', { name: 'Matin', exact: true })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Après-midi', exact: true })).toBeEnabled();
 
         await dayButton(page, 3).click();
         await dayButton(page, 5).click();
@@ -172,10 +175,7 @@ test.describe('Choix d’une salle', () => {
         await dayButton(page, 8).click();
         await dayButton(page, 12).click();
         await expect(page.getByText('3 h', { exact: true })).toBeVisible();
-
-        await page.getByRole('button', { name: /^Début/ }).click();
-        await page.getByRole('button', { name: '18h', exact: true }).click();
-        await page.getByRole('button', { name: '10', exact: true }).click();
-        await expect(page.getByText('18h10', { exact: true }).first()).toBeVisible();
+        await page.getByRole('button', { name: 'Soirée', exact: true }).click();
+        await expect(page.getByText('Période sélectionnée : Soirée')).toBeVisible();
     });
 });

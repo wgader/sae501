@@ -15,6 +15,7 @@ import RequestStatusBadge from './RequestStatusBadge';
 import RequestTypeBadge from './RequestTypeBadge';
 import { routes } from '@/lib/routes';
 import { logger } from '@/lib/logger';
+import { formatBookingPeriod } from '@/lib/periodBooking';
 
 function formatDate(value: string | undefined | null, withTime = false): string {
   if (!value) return '—';
@@ -83,8 +84,9 @@ function RequestInformation({ detail }: { detail: AssociationRequestDetail }) {
     return (
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <InfoField label="Date de retrait" value={formatDate(detail.keyDates.retrait, true)} />
-          <InfoField label="Date de restitution" value={formatDate(detail.keyDates.restitution, true)} />
+          <InfoField label="Date de retrait" value={formatDate(detail.keyDates.retrait, detail.periode === null)} />
+          <InfoField label="Date de restitution" value={formatDate(detail.keyDates.restitution, detail.periode === null)} />
+          {detail.periode && <InfoField label="Période souhaitée" value={formatBookingPeriod(detail.periode)} />}
         </div>
         <ul className="divide-y divide-line overflow-hidden rounded-soft border border-line bg-white">
           {(detail.lignes ?? []).map((line) => (
@@ -113,8 +115,9 @@ function RequestInformation({ detail }: { detail: AssociationRequestDetail }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <InfoField label="Salle demandée" value={detail.salleNom} />
       <InfoField label="Adresse" value={detail.salleAdresse} />
-      <InfoField label="Début du créneau" value={formatDate(detail.keyDates.debut)} />
-      <InfoField label="Fin du créneau" value={formatDate(detail.keyDates.fin)} />
+      <InfoField label="Début du créneau" value={formatDate(detail.keyDates.debut, detail.periode === null)} />
+      <InfoField label="Fin du créneau" value={formatDate(detail.keyDates.fin, detail.periode === null)} />
+      {detail.periode && <InfoField label="Période" value={formatBookingPeriod(detail.periode)} />}
       <InfoField label="Participants attendus" value={detail.capaciteAttendue?.toString()} />
     </div>
   );

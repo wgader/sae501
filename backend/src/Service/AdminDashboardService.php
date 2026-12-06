@@ -128,6 +128,7 @@ final class AdminDashboardService
                 'place' => $room->getSalle()?->getNom(),
                 'association' => $room->getAssociation()?->getNom(),
                 'startsAt' => $room->getDateDebut()?->format(\DateTimeInterface::ATOM) ?? '',
+                'periode' => $room->getPeriode(),
             ];
         }
 
@@ -145,6 +146,7 @@ final class AdminDashboardService
                 'place' => null,
                 'association' => $booking->getAssociation()?->getNom(),
                 'startsAt' => $booking->getDateRetrait()?->format(\DateTimeInterface::ATOM) ?? '',
+                'periode' => $booking->getPeriode(),
             ];
         }
 
