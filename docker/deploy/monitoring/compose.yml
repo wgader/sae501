@@ -1,0 +1,155 @@
+# Supervision du VPS, partagée par la préproduction et la production.
+#
+#   Prometheus     collecte les métriques et évalue les règles d’alerte (prometheus/alerts.yml)
+#   Alertmanager   envoie les alertes sur Discord (webhook lu dans un secret, jamais dans un fichier)
+#   Blackbox       sonde les sites publics : disponibilité, temps de réponse, certificat TLS
+#   node-exporter  CPU, mémoire, disque et charge du serveur
+#   Grafana        tableaux de bord, accessible uniquement depuis le serveur (tunnel SSH)
+#
+# Démarré par deploy.sh si .env existe à côté de ce fichier (voir DEPLOYMENT.md, « Supervision »).
+#
+#   docker compose --env-file .env -f compose.yml up -d
+
+name: sae501-monitoring
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+  networks:
+    - monitoring
+
+services:
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Quinze jours et 2 Go au plus : assez pour comparer deux semaines sans remplir le disque.
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - ./targets:/etc/prometheus-targets:ro
+      - prometheus_data:/prometheus
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  alertmanager:
+    <<: *hardening
+    image: prom/alertmanager:v0.35.1
+    # Compose ne sait monter un secret issu du .env que dans un conteneur modifiable.
+    read_only: false
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    secrets:
+      - discord_webhook_url
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9093/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  blackbox:
+    <<: *hardening
+    image: prom/blackbox-exporter:v0.30.0
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9115/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  node-exporter:
+    <<: *hardening
+    image: prom/node-exporter:v1.13.1
+    # Lit /proc et / du serveur en lecture seule ; aucun port n'est publié.
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9100/metrics"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:13.3.2
+    # Compose ne sait monter un secret issu du .env que dans un conteneur modifiable.
+    read_only: false
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_COOKIE_SECURE: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3001/
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    secrets:
+      - grafana_admin_password
+    # Jamais exposé sur Internet : ssh -L 3001:127.0.0.1:3001 <serveur>, puis http://localhost:3001.
+    ports:
+      - "127.0.0.1:3001:3000"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+# Valeurs lues dans .env et montées dans /run/secrets : elles n'apparaissent dans aucune config.
+secrets:
+  discord_webhook_url:
+    environment: DISCORD_WEBHOOK_URL
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
+
+networks:
+  monitoring:
+    name: sae501-monitoring
+
+volumes:
+  prometheus_data:
+    name: sae501-monitoring_prometheus
+  alertmanager_data:
+    name: sae501-monitoring_alertmanager
+  grafana_data:
+    name: sae501-monitoring_grafana

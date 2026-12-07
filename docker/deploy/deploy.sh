@@ -104,6 +104,13 @@ if [[ -n "$FROM_DIR" ]]; then
   install -m 0750 "$FROM_DIR/docker/deploy/deploy.sh" "$FROM_DIR/docker/deploy/backup.sh" "$BASE_DIR/bin/"
   install -m 0640 "$FROM_DIR/docker/deploy/edge/compose.yml" "$BASE_DIR/edge/"
   install -m 0644 "$FROM_DIR/docker/deploy/edge/Caddyfile" "$FROM_DIR/docker/deploy/edge/cloudflare-ips.txt" "$BASE_DIR/edge/"
+  # Supervision : configurations sans secret, lisibles par les utilisateurs des conteneurs
+  # (Prometheus, Grafana). Le .env de la supervision reste sur le serveur et n'est jamais remplacé.
+  if [[ -d "$FROM_DIR/docker/deploy/monitoring" ]]; then
+    while IFS= read -r -d '' file; do
+      install -D -m 0644 "$FROM_DIR/docker/deploy/monitoring/$file" "$BASE_DIR/monitoring/$file"
+    done < <(cd "$FROM_DIR/docker/deploy/monitoring" && find . -type f ! -name .env -printf '%P\0')
+  fi
   log "fichiers de déploiement installés depuis $FROM_DIR"
 fi
 
@@ -252,6 +259,35 @@ EOF
   edge_compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 }
 
+# Supervision partagée par les deux environnements : chacun déclare son site à sonder, puis la
+# pile est (re)démarrée si l'administrateur l'a activée en créant monitoring/.env.
+# Un échec est signalé sans annuler le déploiement : l'application est déjà en ligne.
+update_monitoring() {
+  local dir="$BASE_DIR/monitoring"
+  [[ -f "$dir/compose.yml" ]] || return 0
+  install -d -m 0755 "$dir/targets"
+  cat > "$dir/targets/$ENVIRONMENT.yml.tmp" <<EOF
+# Généré par deploy.sh pour $PROJECT : ne pas modifier à la main.
+- targets: ["https://$FRONTEND_DOMAIN/healthcheck.php"]
+  labels:
+    environment: $ENVIRONMENT
+EOF
+  chmod 0644 "$dir/targets/$ENVIRONMENT.yml.tmp"
+  mv "$dir/targets/$ENVIRONMENT.yml.tmp" "$dir/targets/$ENVIRONMENT.yml"
+
+  if [[ ! -f "$dir/.env" ]]; then
+    log "supervision non activée ($dir/.env absent, voir DEPLOYMENT.md)"
+    return 0
+  fi
+  local monitoring=(docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml")
+  if "${monitoring[@]}" up --detach --wait --wait-timeout 120 \
+      && "${monitoring[@]}" kill -s HUP prometheus alertmanager >/dev/null; then
+    log "supervision à jour"
+  else
+    log "supervision : démarrage ou rechargement impossible, voir docker compose logs dans $dir"
+  fi
+}
+
 # ── Actions ───────────────────────────────────────────────────────────────────
 case $ACTION in
   status)
@@ -318,6 +354,9 @@ case $ACTION in
 
     log "mise à jour du proxy d’entrée"
     update_edge
+
+    log "mise à jour de la supervision"
+    update_monitoring || log "supervision non mise à jour"
 
     # Seules les images sans étiquette sont supprimées : les versions précédentes restent
     # disponibles localement pour un retour arrière sans accès au registre.

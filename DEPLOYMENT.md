@@ -511,6 +511,59 @@ Pour désactiver : retirer les deux lignes et redéployer.
 La clé ne doit jamais apparaître dans le dépôt, un ticket ou une capture. En cas de fuite, la
 révoquer sur la console Groq puis remplacer la valeur dans le `.env`.
 
+## 8 quinquies. Supervision : Prometheus, Grafana et alertes Discord (facultatif)
+
+Une pile commune aux deux environnements, décrite dans `docker/deploy/monitoring/` et installée
+par la CD dans `/srv/sae501/monitoring` :
+
+| Service | Rôle | Mémoire max |
+|---|---|---|
+| Prometheus | collecte toutes les 30 s, garde 15 jours (2 Go au plus), évalue les alertes | 384 Mo |
+| Alertmanager | regroupe les alertes et les envoie sur Discord | 64 Mo |
+| Blackbox exporter | sonde `https://<domaine>/healthcheck.php` de chaque environnement | 64 Mo |
+| node-exporter | CPU, mémoire, disque et charge du VPS | 64 Mo |
+| Grafana | tableau de bord « SAE501 — sites et serveur » | 256 Mo |
+
+Soit environ 830 Mo au plus ; l’usage réel est de l’ordre de 250 Mo.
+
+Alertes envoyées sur Discord, puis à leur résolution : site inaccessible (2 min), site lent
+(> 3 s pendant 10 min), certificat TLS qui expire dans moins de 14 jours, processeur > 90 %
+(10 min), mémoire disponible < 10 %, disque < 15 % libre, collecte interrompue. Les règles sont
+dans `prometheus/alerts.yml`.
+
+**Activation**, une seule fois, en `deploy` sur le serveur :
+
+1. Sur Discord : paramètres du salon > Intégrations > Webhooks > Nouveau webhook, copier l’URL.
+2. Créer le fichier de secrets à partir de l’exemple :
+
+   ```bash
+   cd /srv/sae501/monitoring && cp .env.example .env && chmod 600 .env && nano .env
+   ```
+
+   Renseigner `GRAFANA_ADMIN_PASSWORD` (long et unique) et `DISCORD_WEBHOOK_URL`. Ces valeurs sont
+   montées comme secrets Docker : elles n’apparaissent ni dans les configurations ni dans
+   `docker inspect`.
+3. Relancer le workflow CD (ou attendre le prochain déploiement) : `deploy.sh` démarre la pile si
+   `.env` existe. Sans ce fichier, la supervision reste arrêtée et le déploiement continue.
+
+**Consulter Grafana** : il n’écoute que sur `127.0.0.1:3001` du serveur, jamais sur Internet.
+Depuis son poste :
+
+```bash
+ssh -L 3001:127.0.0.1:3001 deploy@<serveur>
+```
+
+puis ouvrir http://localhost:3001 (compte `admin`). Les tableaux de bord sont versionnés dans
+`grafana/dashboards/` : une modification faite dans Grafana n’est pas conservée.
+
+**Désactiver** : `cd /srv/sae501/monitoring && docker compose down` puis supprimer `.env`. Les
+données sont dans les volumes `sae501-monitoring_*`, à supprimer avec `docker compose down -v`.
+
+Watchtower (mise à jour automatique des conteneurs) n’est volontairement pas utilisé : il
+remplacerait les images en dehors de la CD, donc sans sauvegarde préalable, sans migrations ni
+retour arrière, et avec des images non vérifiées par la CI. Les mises à jour passent par
+Dependabot puis la CD.
+
 ## 9. Points d’attention
 
 - Le groupe `docker` donne un accès équivalent à root : la clé `deploy` ne sert qu’à la CD et ne
