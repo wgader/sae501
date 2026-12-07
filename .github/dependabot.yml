@@ -46,6 +46,10 @@ updates:
       # ESLint 10 : attendre que eslint-config-next le prenne en charge.
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+      # leaflet.markercluster 2 : types écrits pour Leaflet 2, incompatibles avec Leaflet 1.9 et
+      # @types/leaflet. À reprendre lors de la migration de la carte vers Leaflet 2.
+      - dependency-name: leaflet.markercluster
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
