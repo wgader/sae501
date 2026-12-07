@@ -557,6 +557,9 @@ dans `prometheus/alerts.yml`.
    cd /srv/sae501/monitoring && cp .env.example .env && chmod 600 .env && nano .env
    ```
 
+   Le fichier doit appartenir à `deploy`, l'utilisateur de la CD. S'il a été créé en root :
+   `chown deploy: /srv/sae501/monitoring/.env`.
+
    Renseigner `GRAFANA_ADMIN_PASSWORD` (long et unique) et `DISCORD_WEBHOOK_URL`. Ces valeurs sont
    montées comme secrets Docker : elles n’apparaissent ni dans les configurations ni dans
    `docker inspect`.

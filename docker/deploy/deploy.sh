@@ -279,6 +279,10 @@ EOF
     log "supervision non activée ($dir/.env absent, voir DEPLOYMENT.md)"
     return 0
   fi
+  if [[ ! -r "$dir/.env" ]]; then
+    log "supervision : $dir/.env illisible par $(id -un) ; en root : chown $(id -un): $dir/.env"
+    return 0
+  fi
   local monitoring=(docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml")
   if "${monitoring[@]}" up --detach --wait --wait-timeout 120 \
       && "${monitoring[@]}" kill -s HUP prometheus alertmanager >/dev/null; then
