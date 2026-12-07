@@ -1,76 +1,59 @@
 'use client';
 
-import { useState } from 'react';
 import { cva } from 'class-variance-authority';
 import BookingCalendar, { type DayRange } from '@/components/booking/BookingCalendar';
-import TimeOptionsPanel from '@/components/booking/TimeOptionsPanel';
-import { IconChevronRight } from '@/components/ui/icons';
+import { formatLongDay, formatShortDay } from '@/lib/bookingAvailability';
 import {
-  EMPTY_SLOT,
-  formatLongDay,
-  formatShortDay,
-  formatTime,
-  getDayState,
-  getEndOptions,
-  getMaxEndDay,
-  getStartOptions,
-  type AvailabilityContext,
-  type SlotSelection,
-} from '@/lib/bookingAvailability';
+  BOOKING_PERIODS,
+  EMPTY_PERIOD_SLOT,
+  formatBookingPeriod,
+  getAvailablePeriods,
+  getMaxPeriodEndDay,
+  getPeriodDayState,
+  type PeriodAvailabilityContext,
+  type PeriodSlotSelection,
+} from '@/lib/periodBooking';
 
 interface SlotPickerProps {
-  slot: SlotSelection;
-  context: AvailabilityContext;
-  onChange: (slot: SlotSelection) => void;
-  startLabel?: string;
-  endLabel?: string;
+  slot: PeriodSlotSelection;
+  context: PeriodAvailabilityContext;
+  onChange: (slot: PeriodSlotSelection) => void;
   partialLabel?: string;
   recurrenceFrequency?: string;
   recurrenceStart?: string | null;
   singleMonth?: boolean;
 }
 
-type TimeFieldName = 'start' | 'end';
-
-const timeFieldVariants = cva(
-  'flex w-full items-center justify-between gap-3 rounded-control border bg-white px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:bg-paper',
+const periodVariants = cva(
+  'rounded-control border px-3 py-2.5 text-body-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
   {
     variants: {
-      open: {
-        true: 'border-primary ring-2 ring-primary-soft',
-        false: 'cursor-pointer border-line hover:border-primary',
+      selected: {
+        true: 'border-primary bg-primary text-white',
+        false: 'border-line bg-white text-ink hover:border-primary',
       },
     },
   },
 );
 
-/** Choix des jours puis des horaires, limité à ce que la salle et les règles permettent. */
+/** Choix des jours puis d’une période, limité à ce que la salle et les règles permettent. */
 export default function SlotPicker({
   slot,
   context,
   onChange,
-  startLabel = 'Début',
-  endLabel = 'Fin',
   partialLabel = 'Partiellement réservé',
   recurrenceFrequency,
   recurrenceStart,
   singleMonth = false,
 }: SlotPickerProps) {
-  const [openField, setOpenField] = useState<TimeFieldName | null>(null);
   const { rules, today } = context;
 
   const changeDays = (range: DayRange) => {
-    setOpenField(null);
     onChange({ ...slot, startDay: range.start, endDay: range.end });
   };
 
-  const fields: { name: TimeFieldName; label: string; day: string | null; time: string | null }[] = [
-    { name: 'start', label: startLabel, day: slot.startDay, time: slot.startTime },
-    { name: 'end', label: endLabel, day: slot.endDay, time: slot.endTime },
-  ];
-  const openOptions = openField === 'start' ? getStartOptions(slot, context) : getEndOptions(slot, context);
-
-  const noTimeLeft = slot.startDay !== null && (slot.startTime === null || slot.endTime === null);
+  const availablePeriods = getAvailablePeriods(slot, context);
+  const noPeriodLeft = slot.startDay !== null && availablePeriods.length === 0;
 
   return (
     <div className="space-y-6">
@@ -79,8 +62,8 @@ export default function SlotPicker({
         onChange={changeDays}
         firstDay={today}
         lastDay={rules.lastDay}
-        getDayState={(day) => getDayState(day, context)}
-        getMaxEndDay={(day) => getMaxEndDay(day, context)}
+        getDayState={(day) => getPeriodDayState(day, context)}
+        getMaxEndDay={(day) => getMaxPeriodEndDay(day, context)}
         partialLabel={partialLabel.toLowerCase()}
         recurrenceFrequency={recurrenceFrequency}
         recurrenceStart={recurrenceStart}
@@ -103,7 +86,7 @@ export default function SlotPicker({
         {slot.startDay && (
           <button
             type="button"
-            onClick={() => onChange(EMPTY_SLOT)}
+            onClick={() => onChange(EMPTY_PERIOD_SLOT)}
             className="cursor-pointer text-meta font-bold text-ink underline underline-offset-2 hover:text-primary"
           >
             Effacer les dates
@@ -116,47 +99,35 @@ export default function SlotPicker({
         {formatLongDay(rules.lastDay)}.
       </p>
 
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {fields.map((field) => (
+      <fieldset className="space-y-3 border-t border-line pt-4">
+        <legend className="text-label font-bold uppercase tracking-label text-muted">
+          Période {slot.startDay ? `· ${formatShortDay(slot.startDay)}` : ''}
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {BOOKING_PERIODS.map(({ value, label }) => (
             <button
-              key={field.name}
+              key={value}
               type="button"
-              disabled={!slot.startDay}
-              aria-expanded={openField === field.name}
-              onClick={() => setOpenField(openField === field.name ? null : field.name)}
-              className={timeFieldVariants({ open: openField === field.name })}
+              disabled={!availablePeriods.includes(value)}
+              aria-pressed={slot.period === value}
+              onClick={() => onChange({ ...slot, period: value })}
+              className={periodVariants({ selected: slot.period === value })}
             >
-              <span className="min-w-0">
-                <span className="block text-label font-bold uppercase tracking-label text-muted">
-                  {field.label}
-                  {field.day ? ` · ${formatShortDay(field.day)}` : ''}
-                </span>
-                <span className="mt-0.5 block text-lg font-black tabular-nums text-ink">
-                  {field.time ? formatTime(field.time) : '--h--'}
-                </span>
-              </span>
-              <IconChevronRight className={`h-4 w-4 shrink-0 text-muted transition-transform ${openField === field.name ? '-rotate-90' : 'rotate-90'}`} />
+              {label}
             </button>
           ))}
         </div>
-
-        {openField && (
-          <TimeOptionsPanel
-            label={openField === 'start' ? `Heure : ${startLabel}` : `Heure : ${endLabel}`}
-            value={openField === 'start' ? slot.startTime : slot.endTime}
-            options={openOptions}
-            onChange={(time) => onChange(openField === 'start' ? { ...slot, startTime: time } : { ...slot, endTime: time })}
-            onDone={() => setOpenField(null)}
-          />
-        )}
-
-        {noTimeLeft && (
-          <p role="alert" className="text-meta font-semibold text-danger">
-            Aucun horaire n’est possible sur ces dates. Choisissez d’autres jours.
+        {slot.period && (
+          <p className="text-meta text-muted">
+            Période sélectionnée : {formatBookingPeriod(slot.period)}
           </p>
         )}
-      </div>
+        {noPeriodLeft && (
+          <p role="alert" className="text-meta font-semibold text-danger">
+            Aucune période n’est disponible sur ces dates. Choisissez d’autres jours.
+          </p>
+        )}
+      </fieldset>
     </div>
   );
 }

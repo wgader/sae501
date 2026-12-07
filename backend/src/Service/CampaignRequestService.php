@@ -315,6 +315,7 @@ final class CampaignRequestService
             'capaciteAttendue' => $reservation->getCapaciteAttendue(),
             'dateDebut' => $reservation->getDateDebut()?->format(self::SLOT_FORMAT),
             'dateFin' => $reservation->getDateFin()?->format(self::SLOT_FORMAT),
+            'periode' => $reservation->getPeriode(),
             'decisionComment' => $reservation->getDecisionComment(),
             'createdAt' => $reservation->getCreatedAt()?->format(\DateTimeInterface::ATOM),
             'updatedAt' => $reservation->getUpdatedAt()?->format(\DateTimeInterface::ATOM),

@@ -112,7 +112,7 @@ test.describe('Fiche association · historique', () => {
         await expect(years.getByRole('button', { name: /2026/ })).toHaveAttribute('aria-pressed', 'true');
 
         const recap = page.getByRole('region', { name: 'Bilan 2026' });
-        await expect(recap.getByRole('region', { name: 'Heures par salle' }).getByRole('listitem').filter({ hasText: 'Salle des fêtes' })).toContainText('5 h');
+        await expect(recap.getByRole('region', { name: 'Heures exactes par salle' }).getByRole('listitem').filter({ hasText: 'Salle des fêtes' })).toContainText('5 h');
         await expect(recap.getByRole('region', { name: 'Matériel prêté' }).getByRole('listitem').filter({ hasText: 'Barnum' })).toContainText('4');
 
         const september = page.getByRole('region', { name: 'septembre 2026' });

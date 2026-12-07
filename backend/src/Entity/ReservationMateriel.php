@@ -5,6 +5,7 @@ namespace App\Entity;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use App\Enum\ReservationPeriod;
 use App\Repository\ReservationMaterielRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -57,6 +58,9 @@ class ReservationMateriel
     #[ORM\Column(name: 'date_restitution', type: Types::DATETIME_IMMUTABLE)]
     #[Assert\NotNull(message: 'La date de restitution est obligatoire.')]
     private ?\DateTimeImmutable $dateRestitution = null;
+
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $periode = null;
 
     #[ORM\Column(length: 50)]
     #[Assert\Choice(choices: self::STATUTS)]
@@ -153,6 +157,23 @@ class ReservationMateriel
         $this->dateRestitution = $dateRestitution;
 
         return $this;
+    }
+
+    public function getPeriode(): ?string
+    {
+        return $this->periode;
+    }
+
+    public function setPeriode(?string $periode): static
+    {
+        $this->periode = $periode;
+
+        return $this;
+    }
+
+    public function getPeriodeLabel(): ?string
+    {
+        return ReservationPeriod::label($this->periode);
     }
 
     public function getStatut(): string

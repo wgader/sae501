@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getRoomAvailability } from '@/lib/api/rooms';
-import { toBusyIntervals, type BusyInterval } from '@/lib/bookingAvailability';
+import { toPeriodBusyIntervals, type PeriodBusyInterval } from '@/lib/periodBooking';
 import { logger } from '@/lib/logger';
 
 interface OccupancyResult {
   key: string;
-  busy: BusyInterval[] | null;
+  busy: PeriodBusyInterval[] | null;
 }
 
 /** Créneaux déjà pris d'une salle entre deux jours, pour griser le calendrier. */
@@ -20,7 +20,7 @@ export function useRoomOccupancy(roomId: number, firstDay: string, lastDay: stri
     let active = true;
     getRoomAvailability(roomId, `${firstDay}T00:00:00`, `${lastDay}T23:59:59`)
       .then((response) => {
-        if (active) setResult({ key, busy: toBusyIntervals(response.occupiedSlots ?? []) });
+        if (active) setResult({ key, busy: toPeriodBusyIntervals(response.occupiedSlots ?? []) });
       })
       .catch((err: unknown) => {
         logger.error('Chargement des disponibilités impossible', err);

@@ -1,0 +1,13 @@
+apiVersion: 1
+
+# Tableaux de bord versionnés dans le dépôt : une modification dans Grafana n'est pas gardée,
+# il faut changer le fichier JSON puis redéployer.
+providers:
+  - name: SAE501
+    folder: SAE501
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards

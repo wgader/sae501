@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
-import { formatDuration, formatLongDay, formatTime, isSlotComplete, type SlotSelection } from '@/lib/bookingAvailability';
+import { formatLongDay } from '@/lib/bookingAvailability';
+import { countPeriodDays, formatBookingPeriod, isPeriodSlotComplete, type PeriodSlotSelection } from '@/lib/periodBooking';
 
 interface EquipmentReservationPanelProps {
-  slot: SlotSelection;
+  slot: PeriodSlotSelection;
   quantity: number;
   canSubmit: boolean;
   isSubmitting: boolean;
@@ -33,26 +34,26 @@ export default function EquipmentReservationPanel({
       <h2 className="text-lg font-black text-ink">Votre réservation</h2>
       {selectionControls}
 
-      {isSlotComplete(slot) ? (
+      {isPeriodSlotComplete(slot) ? (
         <dl className="grid gap-3 border-t border-line pt-4 text-body-sm sm:grid-cols-2">
           <div>
             <dt className={termClassName}>Retrait</dt>
-            <dd className={valueClassName}>
-              {formatLongDay(slot.startDay)} à {formatTime(slot.startTime)}
-            </dd>
+            <dd className={valueClassName}>{formatLongDay(slot.startDay)}</dd>
           </div>
           <div>
             <dt className={termClassName}>Restitution</dt>
-            <dd className={valueClassName}>
-              {formatLongDay(slot.endDay)} à {formatTime(slot.endTime)}
-            </dd>
+            <dd className={valueClassName}>{formatLongDay(slot.endDay)}</dd>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <div>
               <dt className={termClassName}>Durée</dt>
-              <dd className={valueClassName}>{formatDuration(slot)}</dd>
+              <dd className={valueClassName}>{countPeriodDays(slot.startDay, slot.endDay)} jour{slot.startDay === slot.endDay ? '' : 's'}</dd>
             </div>
             <div>
+              <dt className={termClassName}>Période souhaitée</dt>
+              <dd className={valueClassName}>{formatBookingPeriod(slot.period)}</dd>
+            </div>
+            <div className="sm:col-span-2">
               <dt className={termClassName}>Quantité</dt>
               <dd className={valueClassName}>
                 {quantity} unité{quantity > 1 ? 's' : ''}

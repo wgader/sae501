@@ -16,7 +16,7 @@ COPY frontend/ .
 RUN npm run build
 
 # ── Base PHP commune au développement et à la production ─────────────────────
-FROM dunglas/frankenphp:1.14.0-php8.5-alpine AS php-base
+FROM dunglas/frankenphp:1.14.1-php8.5-alpine AS php-base
 RUN install-php-extensions intl zip opcache pdo_mysql
 COPY docker/php.ini $PHP_INI_DIR/conf.d/app.ini
 COPY docker/Caddyfile /etc/frankenphp/Caddyfile
@@ -28,8 +28,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY backend/composer.json backend/composer.lock backend/symfony.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress
 COPY backend/ .
-RUN composer dump-autoload --no-dev --classmap-authoritative \
- && APP_ENV=prod php bin/console assets:install public --no-interaction
+RUN <<EOF
+set -eu
+composer dump-autoload --no-dev --classmap-authoritative
+APP_ENV=prod php bin/console assets:install public --no-interaction
+EOF
 
 # ── Développement : les sources sont montées par docker-compose.yml ──────────
 FROM php-base AS dev
@@ -45,22 +48,29 @@ FROM php-base AS app
 ARG APP_UID=10001
 ARG APP_GID=10001
 
-ENV APP_ENV=prod \
-    APP_DEBUG=0 \
-    SERVER_NAME=:80
+ENV APP_ENV=prod
+ENV APP_DEBUG=0
+ENV SERVER_NAME=:80
 
 # Sans root, FrankenPHP a besoin de cette capacité pour écouter sur le port 80.
-RUN addgroup -S -g "${APP_GID}" app \
- && adduser -S -D -H -u "${APP_UID}" -G app -s /sbin/nologin app \
- && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp
+RUN <<EOF
+set -eu
+addgroup -S -g "${APP_GID}" app
+adduser -S -D -H -u "${APP_UID}" -G app -s /sbin/nologin app
+setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp
+EOF
 
 # Le code appartient à root : l'application ne peut pas le modifier.
 COPY --from=backend-builder /app/backend ./
 COPY --from=frontend-builder /src/out ./public/
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/app-entrypoint
 
 # Seuls var/ (cache, images, justificatifs) et l'état de Caddy restent modifiables.
-RUN mkdir -p var/media var/uploads var/log/caddy \
- && chown -R "${APP_UID}:${APP_GID}" var /data /config
+RUN <<EOF
+set -eu
+mkdir -p var/media var/uploads var/log/caddy
+chown -R "${APP_UID}:${APP_GID}" var /data /config
+EOF
 
 USER ${APP_UID}:${APP_GID}
 
@@ -69,5 +79,9 @@ RUN php bin/console cache:warmup --no-interaction
 
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
-    CMD ["curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost/healthcheck.php"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 CMD ["curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost/healthcheck.php"]
+
+# Point d'entrée explicite plutôt que celui hérité de l'image FrankenPHP : sans commande, le
+# serveur web démarre ; le worker et les migrations passent leur propre commande.
+ENTRYPOINT ["/usr/local/bin/app-entrypoint"]
+CMD []

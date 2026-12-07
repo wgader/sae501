@@ -1,0 +1,11 @@
+# Sonde HTTP des sites publics : une réponse 2xx en HTTPS valide est attendue.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      valid_status_codes: []
+      fail_if_not_ssl: true
+      follow_redirects: true
+      preferred_ip_protocol: ip4

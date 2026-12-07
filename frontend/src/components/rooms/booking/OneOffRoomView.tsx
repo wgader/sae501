@@ -13,22 +13,23 @@ import { useRoomOccupancy } from '@/hooks/useRoomOccupancy';
 import { ApiError, createRoomReservation, getMediaUrl } from '@/lib/api';
 import type { PublicRoom, RoomBookingRules } from '@/lib/api/types';
 import {
-  formatDuration,
   formatLongDay,
-  formatTime,
-  isSlotComplete,
-  normalizeSlot,
   readBookingClock,
-  type AvailabilityContext,
-  type SlotSelection,
 } from '@/lib/bookingAvailability';
-import { roomSlotInstant } from '@/lib/roomFilters';
+import {
+  countPeriodDays,
+  formatBookingPeriod,
+  isPeriodSlotComplete,
+  normalizePeriodSlot,
+  type PeriodAvailabilityContext,
+  type PeriodSlotSelection,
+} from '@/lib/periodBooking';
 import { logger } from '@/lib/logger';
 
 interface OneOffRoomViewProps {
   room: PublicRoom;
   rules: RoomBookingRules;
-  initialSlot: SlotSelection;
+  initialSlot: PeriodSlotSelection;
   initialAttendees: number | '';
   onBack: () => void;
 }
@@ -49,27 +50,27 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
   const [isConflict, setIsConflict] = useState(false);
   const [isCreated, setIsCreated] = useState(false);
 
-  const context = useMemo<AvailabilityContext>(
+  const context = useMemo<PeriodAvailabilityContext>(
     () => ({ rules, busy: occupancy.busy ?? [], ...clock }),
     [rules, occupancy.busy, clock],
   );
-  const slot = useMemo(() => normalizeSlot(rawSlot, context), [rawSlot, context]);
+  const slot = useMemo(() => normalizePeriodSlot(rawSlot, context), [rawSlot, context]);
 
   const imageUrl = getMediaUrl(room.imageUrl);
   const exceedsCapacity = attendees !== '' && attendees > room.capaciteMax;
   const invalidAttendees = attendees !== '' && attendees <= 0;
   const canSubmit =
-    isSlotComplete(slot) && !occupancy.loading && !occupancy.failed && motif.trim().length > 0 && !exceedsCapacity && !invalidAttendees && !isSubmitting;
+    isPeriodSlotComplete(slot) && !occupancy.loading && !occupancy.failed && motif.trim().length > 0 && !exceedsCapacity && !invalidAttendees && !isSubmitting;
 
-  const missingStep = !isSlotComplete(slot)
-    ? 'Choisissez vos dates et vos horaires.'
+  const missingStep = !isPeriodSlotComplete(slot)
+    ? 'Choisissez vos dates et une période.'
     : motif.trim().length === 0
       ? 'Indiquez le motif de votre événement.'
       : null;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canSubmit || !isSlotComplete(slot)) return;
+    if (!canSubmit || !isPeriodSlotComplete(slot)) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -78,8 +79,9 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
       await createRoomReservation({
         salleId: room.id,
         motifEvenement: motif.trim(),
-        dateDebut: roomSlotInstant(slot.startDay, slot.startTime),
-        dateFin: roomSlotInstant(slot.endDay, slot.endTime),
+        dateDebut: slot.startDay,
+        dateFin: slot.endDay,
+        periode: slot.period,
         capaciteAttendue: attendees === '' ? null : attendees,
         justificatif: file,
         forCampaign: false,
@@ -103,7 +105,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
     }
   };
 
-  if (isCreated && isSlotComplete(slot)) {
+  if (isCreated && isPeriodSlotComplete(slot)) {
     return (
       <RequestSuccessModal
         isOpen={isCreated}
@@ -113,7 +115,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
           slot.startDay === slot.endDay
             ? `le ${formatLongDay(slot.startDay)}`
             : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
-        }, de ${formatTime(slot.startTime)} à ${formatTime(slot.endTime)} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
+        }, période ${formatBookingPeriod(slot.period)} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
         followHref="/historique"
       />
     );
@@ -254,7 +256,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
               Choisissez votre créneau
             </h2>
             <p role="status" className="mt-1 mb-5 text-body-sm text-muted">
-              {occupancy.loading ? 'Vérification des disponibilités…' : 'Sélectionnez les dates et horaires souhaités.'}
+              {occupancy.loading ? 'Vérification des disponibilités…' : 'Sélectionnez les dates et la période souhaitées.'}
             </p>
             {occupancy.failed ? (
               <Notice
@@ -277,29 +279,31 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
             <h2 id="room-summary-title" className="text-lg font-black text-ink">
               Récapitulatif
             </h2>
-            {isSlotComplete(slot) ? (
+            {isPeriodSlotComplete(slot) ? (
               <dl className="space-y-3 border-t border-line pt-4 text-body-sm">
                 <div>
                   <dt className="text-label font-bold uppercase tracking-label text-muted">
                     {slot.startDay === slot.endDay ? 'Date' : 'Du'}
                   </dt>
-                  <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                    {formatLongDay(slot.startDay)} à {formatTime(slot.startTime)}
-                  </dd>
+                  <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">{formatLongDay(slot.startDay)}</dd>
                 </div>
                 <div>
                   <dt className="text-label font-bold uppercase tracking-label text-muted">
-                    {slot.startDay === slot.endDay ? 'Fin' : 'Au'}
+                    {slot.startDay === slot.endDay ? 'Période' : 'Au'}
                   </dt>
                   <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                    {slot.startDay === slot.endDay
-                      ? formatTime(slot.endTime)
-                      : `${formatLongDay(slot.endDay)} à ${formatTime(slot.endTime)}`}
+                    {slot.startDay === slot.endDay ? formatBookingPeriod(slot.period) : formatLongDay(slot.endDay)}
                   </dd>
                 </div>
+                {slot.startDay !== slot.endDay && (
+                  <div>
+                    <dt className="text-label font-bold uppercase tracking-label text-muted">Période</dt>
+                    <dd className="mt-0.5 font-bold text-ink">{formatBookingPeriod(slot.period)}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-label font-bold uppercase tracking-label text-muted">Durée</dt>
-                  <dd className="mt-0.5 font-bold text-ink">{formatDuration(slot)}</dd>
+                  <dd className="mt-0.5 font-bold text-ink">{countPeriodDays(slot.startDay, slot.endDay)} jour{slot.startDay === slot.endDay ? '' : 's'}</dd>
                 </div>
               </dl>
             ) : (

@@ -98,7 +98,7 @@ final class ScheduleHistoryService
     }
 
     /**
-     * @return array{type: 'salle', id: ?int, statut: ?string, motifEvenement: ?string, campagne: ?string, start: string, end: string, hours: float, salle: array{id: int, nom: ?string}}|null
+     * @return array{type: 'salle', id: ?int, statut: ?string, motifEvenement: ?string, campagne: ?string, start: string, end: string, hours: float, periode: ?string, salle: array{id: int, nom: ?string}}|null
      */
     private function roomAttribution(ReservationSalle $reservation): ?array
     {
@@ -119,13 +119,16 @@ final class ScheduleHistoryService
             'campagne' => '' === $season ? null : $season,
             'start' => $start->format(\DateTimeInterface::ATOM),
             'end' => $end->format(\DateTimeInterface::ATOM),
-            'hours' => max(0.0, round(($end->getTimestamp() - $start->getTimestamp()) / 3600, 2)),
+            'hours' => null === $reservation->getPeriode()
+                ? max(0.0, round(($end->getTimestamp() - $start->getTimestamp()) / 3600, 2))
+                : 0.0,
+            'periode' => $reservation->getPeriode(),
             'salle' => ['id' => (int) $room->getId(), 'nom' => $room->getNom()],
         ];
     }
 
     /**
-     * @return array{type: 'materiel', id: ?int, statut: ?string, motifEvenement: ?string, start: string, end: string, lignes: list<array{materielId: int, designation: ?string, quantite: int}>}|null
+     * @return array{type: 'materiel', id: ?int, statut: ?string, motifEvenement: ?string, start: string, end: string, periode: ?string, lignes: list<array{materielId: int, designation: ?string, quantite: int}>}|null
      */
     private function equipmentAttribution(ReservationMateriel $reservation): ?array
     {
@@ -150,6 +153,7 @@ final class ScheduleHistoryService
             'motifEvenement' => $reservation->getMotifEvenement(),
             'start' => $start->format(\DateTimeInterface::ATOM),
             'end' => $end->format(\DateTimeInterface::ATOM),
+            'periode' => $reservation->getPeriode(),
             'lignes' => $lines,
         ];
     }

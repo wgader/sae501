@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { mapRequestStatus, REQUEST_STATUS_LABELS, REQUEST_STATUS_STYLES } from '@/lib/requestStatus';
 
 export const requestStatusBadgeVariants = cva(
-  'inline-flex items-center gap-1.5 font-bold uppercase tracking-label transition-colors',
+  'inline-flex w-fit items-center gap-1.5 justify-self-start font-bold uppercase tracking-label transition-colors',
   {
     variants: {
       status: {

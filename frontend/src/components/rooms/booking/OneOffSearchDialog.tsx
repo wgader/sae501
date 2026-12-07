@@ -5,17 +5,23 @@ import SlotPicker from '@/components/booking/SlotPicker';
 import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
-import { EMPTY_SLOT, isSlotComplete, normalizeSlot, type AvailabilityContext, type SlotSelection } from '@/lib/bookingAvailability';
+import {
+  EMPTY_PERIOD_SLOT,
+  isPeriodSlotComplete,
+  normalizePeriodSlot,
+  type PeriodAvailabilityContext,
+  type PeriodSlotSelection,
+} from '@/lib/periodBooking';
 
 export interface OneOffSearch {
-  slot: SlotSelection;
+  slot: PeriodSlotSelection;
   attendees: number | '';
 }
 
 interface OneOffSearchDialogProps {
   open: boolean;
   value: OneOffSearch;
-  context: AvailabilityContext;
+  context: PeriodAvailabilityContext;
   onApply: (search: OneOffSearch) => void;
   onClose: () => void;
 }
@@ -32,7 +38,7 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
     if (open) setDraft(value);
   }
 
-  const slot = useMemo(() => normalizeSlot(draft.slot, context), [draft.slot, context]);
+  const slot = useMemo(() => normalizePeriodSlot(draft.slot, context), [draft.slot, context]);
 
   const apply = () => {
     onApply({ slot, attendees: draft.attendees });
@@ -47,10 +53,10 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => setDraft({ slot: EMPTY_SLOT, attendees: '' })}>
+          <Button variant="secondary" onClick={() => setDraft({ slot: EMPTY_PERIOD_SLOT, attendees: '' })}>
             Tout effacer
           </Button>
-          <Button disabled={!isSlotComplete(slot)} onClick={apply}>
+          <Button disabled={!isPeriodSlotComplete(slot)} onClick={apply}>
             Valider le créneau
           </Button>
         </>
