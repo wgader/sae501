@@ -4,7 +4,7 @@ import type { CampaignRequestStatus } from '@/lib/api/types';
 import { mapRequestStatus, REQUEST_STATUS_LABELS, REQUEST_STATUS_STYLES } from '@/lib/requestStatus';
 
 export const campaignRequestStatusVariants = cva(
-  'inline-flex shrink-0 items-center rounded-pill px-2.5 py-0.5 text-caption font-bold uppercase tracking-label',
+  'inline-flex w-fit shrink-0 items-center justify-self-start rounded-pill px-2.5 py-0.5 text-caption font-bold uppercase tracking-label',
   {
     variants: {
       status: {

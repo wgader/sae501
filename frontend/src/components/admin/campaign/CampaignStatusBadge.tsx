@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import type { CampaignStatus } from '@/lib/api/types';
 
 export const campaignStatusBadgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-meta font-bold',
+  'inline-flex w-fit items-center gap-1.5 justify-self-start rounded-pill px-3 py-1 text-meta font-bold',
   {
     variants: {
       status: {

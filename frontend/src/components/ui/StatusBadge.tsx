@@ -5,7 +5,7 @@ import type { AssociationStatus } from '@/lib/api';
 import { REQUEST_STATUS_STYLES } from '@/lib/requestStatus';
 
 export const statusBadgeVariants = cva(
-  'inline-block rounded-pill font-bold transition-colors',
+  'inline-block w-fit justify-self-start rounded-pill font-bold transition-colors',
   {
     variants: {
       status: {
