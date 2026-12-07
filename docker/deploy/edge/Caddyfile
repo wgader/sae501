@@ -3,6 +3,10 @@
 	email {$ACME_EMAIL}
 	# Proxys de confiance (plages Cloudflare si EDGE_CLOUDFLARE=1), générés par deploy.sh.
 	import /etc/caddy/proxy/global.caddy
+	# Métriques HTTP (requêtes, codes, durées) par domaine, lues par Prometheus.
+	metrics {
+		per_host
+	}
 
 	# Journal système du proxy : certificats, erreurs de connexion, à partir de WARN.
 	log {
@@ -19,6 +23,27 @@
 # Tout accès en HTTP est renvoyé définitivement vers HTTPS (le défi Let's Encrypt reste servi).
 http:// {
 	redir https://{host}{uri} permanent
+}
+
+# Exposition des métriques pour Prometheus, sur le réseau Docker de la supervision uniquement :
+# ce port n'est pas publié sur l'hôte.
+http://:9180 {
+	handle /metrics {
+		metrics
+	}
+	# Métriques FrankenPHP de chaque environnement, relayées depuis son réseau : Prometheus n'a
+	# ainsi accès ni au réseau de la préproduction ni à celui de la production.
+	handle /preprod/metrics {
+		rewrite * /metrics
+		reverse_proxy sae501-preprod-app:9180
+	}
+	handle /prod/metrics {
+		rewrite * /metrics
+		reverse_proxy sae501-prod-app:9180
+	}
+	handle {
+		respond 404
+	}
 }
 
 # Définit (origin_guard), vide sauf derrière Cloudflare ; généré par deploy.sh.

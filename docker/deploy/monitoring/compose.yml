@@ -142,9 +142,12 @@ secrets:
   grafana_admin_password:
     environment: GRAFANA_ADMIN_PASSWORD
 
+# Créé par deploy.sh, car le proxy d'entrée le rejoint aussi (métriques HTTP).
+# À la main : docker network create sae501-monitoring
 networks:
   monitoring:
     name: sae501-monitoring
+    external: true
 
 volumes:
   prometheus_data:
