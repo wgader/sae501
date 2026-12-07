@@ -1,0 +1,24 @@
+# Toutes les alertes partent sur un salon Discord. L'URL du webhook est un secret : elle est lue
+# dans /run/secrets/discord_webhook_url (DISCORD_WEBHOOK_URL du .env de la supervision).
+route:
+  receiver: discord
+  group_by: [alertname, environment]
+  group_wait: 30s
+  group_interval: 5m
+  # Une alerte toujours active est rappelée toutes les 4 h, pas à chaque évaluation.
+  repeat_interval: 4h
+
+# Un site inaccessible rend inutile l'alerte « site lent » sur le même environnement.
+inhibit_rules:
+  - source_matchers: [alertname="SiteInaccessible"]
+    target_matchers: [alertname="SiteLent"]
+    equal: [environment]
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /run/secrets/discord_webhook_url
+        send_resolved: true
+        username: Supervision Feytiat
+        title: '{{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} {{ .CommonAnnotations.summary }}'
+        message: '{{ range .Alerts }}{{ if eq .Status "firing" }}{{ .Annotations.description }}{{ else }}Rétabli : {{ .Annotations.description }}{{ end }}{{ "\n" }}{{ end }}'

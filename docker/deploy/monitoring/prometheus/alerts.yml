@@ -1,0 +1,71 @@
+# Règles d'alerte envoyées sur Discord par Alertmanager. Les annotations sont en français :
+# c'est ce texte qui s'affiche dans le salon.
+groups:
+  - name: sites
+    rules:
+      - alert: SiteInaccessible
+        expr: probe_success{job="sites"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.environment }} inaccessible"
+          description: "{{ $labels.instance }} ne répond plus correctement depuis 2 minutes."
+
+      - alert: SiteLent
+        expr: probe_duration_seconds{job="sites"} > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.environment }} lent"
+          description: "{{ $labels.instance }} met plus de 3 s à répondre depuis 10 minutes ({{ $value | printf \"%.1f\" }} s)."
+
+      - alert: CertificatBientotExpire
+        expr: (probe_ssl_earliest_cert_expiry{job="sites"} - time()) / 86400 < 14
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Certificat TLS de {{ $labels.environment }} bientôt expiré"
+          description: "Le certificat de {{ $labels.instance }} expire dans {{ $value | printf \"%.0f\" }} jours : vérifier le renouvellement par le proxy d'entrée."
+
+  - name: serveur
+    rules:
+      - alert: ProcesseurSature
+        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Processeur saturé"
+          description: "Le serveur utilise plus de 90 % du processeur depuis 10 minutes ({{ $value | printf \"%.0f\" }} %)."
+
+      - alert: MemoireFaible
+        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Mémoire presque pleine"
+          description: "Il reste moins de 10 % de mémoire disponible ({{ $value | printf \"%.0f\" }} %)."
+
+      - alert: DisquePresquePlein
+        expr: 100 * node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} < 15
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disque presque plein"
+          description: "Il reste {{ $value | printf \"%.0f\" }} % d'espace libre sur / : sauvegardes et images Docker à surveiller."
+
+  - name: supervision
+    rules:
+      - alert: CollecteInterrompue
+        expr: up{job=~"node|alertmanager"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Supervision incomplète"
+          description: "Prometheus n'arrive plus à interroger {{ $labels.job }} depuis 5 minutes."
