@@ -153,7 +153,7 @@ write_state() {
 
 ensure_edge_networks() {
   local network
-  for network in "$PROJECT_PREFIX-preprod_edge" "$PROJECT_PREFIX-prod_edge"; do
+  for network in "$PROJECT_PREFIX-preprod_edge" "$PROJECT_PREFIX-prod_edge" "$PROJECT_PREFIX-monitoring"; do
     docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
   done
 }
@@ -279,6 +279,10 @@ EOF
     log "supervision non activée ($dir/.env absent, voir DEPLOYMENT.md)"
     return 0
   fi
+  if [[ ! -r "$dir/.env" ]]; then
+    log "supervision : $dir/.env illisible par $(id -un) ; en root : chown $(id -un): $dir/.env"
+    return 0
+  fi
   local monitoring=(docker compose --project-directory "$dir" --env-file "$dir/.env" -f "$dir/compose.yml")
   if "${monitoring[@]}" up --detach --wait --wait-timeout 120 \
       && "${monitoring[@]}" kill -s HUP prometheus alertmanager >/dev/null; then
@@ -286,6 +290,24 @@ EOF
   else
     log "supervision : démarrage ou rechargement impossible, voir docker compose logs dans $dir"
   fi
+}
+
+# Chaque déploiement laisse une image de plus sur le disque. On ne garde que les versions courante
+# et précédente des deux environnements (retour arrière sans registre) ; une image encore utilisée
+# par un conteneur est refusée par docker rmi, donc jamais supprimée.
+prune_old_images() {
+  local keep="" state tag image
+  for state in "$BASE_DIR"/{preprod,prod}/.deploy/{current,previous}; do
+    [[ -f "$state" ]] || continue
+    tag=$(env_value APP_IMAGE_TAG "$state")
+    [[ -n "$tag" ]] && keep+=" $tag "
+  done
+  [[ -n "$keep" ]] || return 0
+  while IFS= read -r image; do
+    [[ "$keep" == *" ${image##*:} "* ]] && continue
+    docker rmi "$image" >/dev/null 2>&1 && log "image supprimée : $image"
+  done < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$REGISTRY/[^/]*/$PROJECT_PREFIX/" || true)
+  docker image prune --force >/dev/null
 }
 
 # ── Actions ───────────────────────────────────────────────────────────────────
@@ -358,9 +380,7 @@ case $ACTION in
     log "mise à jour de la supervision"
     update_monitoring || log "supervision non mise à jour"
 
-    # Seules les images sans étiquette sont supprimées : les versions précédentes restent
-    # disponibles localement pour un retour arrière sans accès au registre.
-    docker image prune --force >/dev/null
+    prune_old_images
     log "déploiement de $PROJECT terminé"
     ;;
 esac

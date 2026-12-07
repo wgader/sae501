@@ -37,8 +37,13 @@ services:
     networks:
       - preprod
       - prod
+      # Prometheus y lit les métriques HTTP (port 9180, non publié).
+      - monitoring
 
 networks:
+  monitoring:
+    name: sae501-monitoring
+    external: true
   preprod:
     name: sae501-preprod_edge
     external: true

@@ -307,6 +307,10 @@ présentes localement :
 /srv/sae501/bin/deploy.sh rollback prod
 ```
 
+Après chaque déploiement réussi, `deploy.sh` supprime les images de l’application devenues
+inutiles : seules les versions courante et précédente de chaque environnement restent sur le
+disque. Un retour arrière plus ancien passe par GitHub, qui retélécharge l’image du registre.
+
 **Base de données** : si la version annulée avait appliqué une migration incompatible avec
 l’ancienne version, restaurer la sauvegarde prise juste avant le déploiement (voir ci-dessous),
 après avoir revérifié qu’aucune donnée saisie depuis ne doit être conservée. Pour éviter ce cas,
@@ -522,13 +526,26 @@ par la CD dans `/srv/sae501/monitoring` :
 | Alertmanager | regroupe les alertes et les envoie sur Discord | 64 Mo |
 | Blackbox exporter | sonde `https://<domaine>/healthcheck.php` de chaque environnement | 64 Mo |
 | node-exporter | CPU, mémoire, disque et charge du VPS | 64 Mo |
-| Grafana | tableau de bord « SAE501 — sites et serveur » | 256 Mo |
+| Grafana | tableaux de bord « Vue d'ensemble » et « Serveur » (dossier SAE501) | 256 Mo |
 
 Soit environ 830 Mo au plus ; l’usage réel est de l’ordre de 250 Mo.
 
+Sources des métriques, toutes sur le réseau Docker `sae501-monitoring` (aucun port publié) :
+
+- le proxy d’entrée expose sur `:9180/metrics` les requêtes HTTP par domaine : volume, codes
+  de réponse, durées, bande passante ;
+- chaque application (FrankenPHP) expose sur son port 9180 les workers PHP et les requêtes de
+  l’API ; le proxy d’entrée les relaie en `/preprod/metrics` et `/prod/metrics`, si bien que
+  Prometheus n’entre ni sur le réseau de la préproduction ni sur celui de la production ;
+- node-exporter lit le processeur, la mémoire, les disques et le système de l’hôte. Il reste
+  sur le réseau Docker : les compteurs des interfaces réseau du VPS (mode `network_mode: host`)
+  ne sont donc pas collectés, le trafic web étant suivi par le proxy d’entrée.
+
 Alertes envoyées sur Discord, puis à leur résolution : site inaccessible (2 min), site lent
 (> 3 s pendant 10 min), certificat TLS qui expire dans moins de 14 jours, processeur > 90 %
-(10 min), mémoire disponible < 10 %, disque < 15 % libre, collecte interrompue. Les règles sont
+(10 min), mémoire disponible < 10 %, disque < 15 % libre, collecte interrompue, plus de 5 % de
+réponses 5xx sur un domaine (10 min), API saturée (tous les workers PHP occupés 5 min), worker PHP
+planté. Les règles sont
 dans `prometheus/alerts.yml`.
 
 **Activation**, une seule fois, en `deploy` sur le serveur :
@@ -539,6 +556,9 @@ dans `prometheus/alerts.yml`.
    ```bash
    cd /srv/sae501/monitoring && cp .env.example .env && chmod 600 .env && nano .env
    ```
+
+   Le fichier doit appartenir à `deploy`, l'utilisateur de la CD. S'il a été créé en root :
+   `chown deploy: /srv/sae501/monitoring/.env`.
 
    Renseigner `GRAFANA_ADMIN_PASSWORD` (long et unique) et `DISCORD_WEBHOOK_URL`. Ces valeurs sont
    montées comme secrets Docker : elles n’apparaissent ni dans les configurations ni dans
