@@ -1,6 +1,9 @@
 {
 	frankenphp
 
+	# Métriques Prometheus (workers PHP, requêtes de l'API) servies sur :9180, voir plus bas.
+	metrics
+
 	# Journal système : démarrage de Caddy, erreurs internes et erreurs PHP, à partir de WARN.
 	log {
 		output file /app/backend/var/log/caddy/error.log {
@@ -63,6 +66,8 @@
 			worker {
 				file /app/backend/public/index.php
 				num {$FRANKENPHP_WORKERS:2}
+				# Nom repris dans les métriques (frankenphp_*{worker="api"}).
+				name api
 			}
 		}
 
@@ -75,4 +80,10 @@
 		rewrite * /404.html
 		file_server
 	}
+}
+
+# Métriques lues par la supervision via le proxy d'entrée. Ce port n'est publié nulle part :
+# seul le réseau Docker du proxy y accède.
+http://:9180 {
+	metrics
 }

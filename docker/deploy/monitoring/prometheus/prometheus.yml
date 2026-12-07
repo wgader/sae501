@@ -26,6 +26,28 @@ scrape_configs:
         labels:
           instance: vps
 
+  # Requêtes HTTP vues par le proxy d'entrée : volume, codes de réponse et durées par domaine.
+  - job_name: caddy
+    static_configs:
+      - targets: ["caddy:9180"]
+        labels:
+          instance: edge
+
+  # API Symfony (workers FrankenPHP) de chaque environnement, relayée par le proxy d'entrée.
+  # Une cible absente (environnement pas encore déployé) apparaît simplement « down ».
+  - job_name: app
+    static_configs:
+      - targets: ["caddy:9180"]
+        labels:
+          __metrics_path__: /preprod/metrics
+          instance: app-preprod
+          environment: preprod
+      - targets: ["caddy:9180"]
+        labels:
+          __metrics_path__: /prod/metrics
+          instance: app-prod
+          environment: prod
+
   # Sites publics à sonder : un fichier par environnement, écrit par deploy.sh à partir de
   # FRONTEND_DOMAIN (targets/preprod.yml, targets/prod.yml). Relu automatiquement.
   - job_name: sites
