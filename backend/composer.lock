@@ -9717,11 +9717,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.3.7",
+            "version": "2.4.0",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
-                "reference": "90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
                 "shasum": ""
             },
             "require": {
@@ -9777,7 +9777,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-19T10:31:11+00:00"
+            "time": "2026-12-04T09:27:29+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -10159,16 +10159,16 @@
         },
         {
             "name": "phpunit/phpunit",
-            "version": "13.5.0",
+            "version": "13.5.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/phpunit.git",
-                "reference": "cb9a141f02a3c8067286cae219f4514a2ddfd771"
+                "reference": "ede8276846c273958e0ba99365099573ddaa8a39"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/cb9a141f02a3c8067286cae219f4514a2ddfd771",
-                "reference": "cb9a141f02a3c8067286cae219f4514a2ddfd771",
+                "url": "https://api.github.com/repos/sebastianbergmann/phpunit/zipball/ede8276846c273958e0ba99365099573ddaa8a39",
+                "reference": "ede8276846c273958e0ba99365099573ddaa8a39",
                 "shasum": ""
             },
             "require": {
@@ -10240,7 +10240,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/phpunit/issues",
                 "security": "https://github.com/sebastianbergmann/phpunit/security/policy",
-                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.5.0"
+                "source": "https://github.com/sebastianbergmann/phpunit/tree/13.5.1"
             },
             "funding": [
                 {
@@ -10248,7 +10248,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-04T04:21:11+00:00"
+            "time": "2026-12-04T09:37:08+00:00"
         },
         {
             "name": "react/cache",
