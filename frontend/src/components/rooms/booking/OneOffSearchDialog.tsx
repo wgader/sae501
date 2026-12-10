@@ -7,7 +7,7 @@ import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import {
   EMPTY_PERIOD_SLOT,
-  isPeriodSlotComplete,
+  isPeriodDateRangeComplete,
   normalizePeriodSlot,
   type PeriodAvailabilityContext,
   type PeriodSlotSelection,
@@ -26,7 +26,7 @@ interface OneOffSearchDialogProps {
   onClose: () => void;
 }
 
-/** Recherche des salles libres sur des dates et un horaire, pour un effectif donné. */
+/** Recherche des salles libres sur des dates, éventuellement une période, et un effectif donné. */
 export default function OneOffSearchDialog({ open, value, context, onApply, onClose }: OneOffSearchDialogProps) {
   const attendeesId = useId();
   const [draft, setDraft] = useState(value);
@@ -56,8 +56,8 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
           <Button variant="secondary" onClick={() => setDraft({ slot: EMPTY_PERIOD_SLOT, attendees: '' })}>
             Tout effacer
           </Button>
-          <Button disabled={!isPeriodSlotComplete(slot)} onClick={apply}>
-            Valider le créneau
+          <Button disabled={!isPeriodDateRangeComplete(slot)} onClick={apply}>
+            Valider la recherche
           </Button>
         </>
       }
@@ -68,6 +68,7 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
           context={context}
           onChange={(next) => setDraft((current) => ({ ...current, slot: next }))}
           singleMonth
+          noPreferenceDisabled
         />
         <div>
           <label htmlFor={attendeesId} className={fieldLabelVariants()}>

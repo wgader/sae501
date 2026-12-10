@@ -22,7 +22,7 @@ import { buildEquipmentContext, toEquipmentDateRange } from '@/lib/equipmentOccu
 import {
   EMPTY_PERIOD_SLOT,
   formatBookingPeriod,
-  isPeriodSlotComplete,
+  isPeriodDateRangeComplete,
   normalizePeriodSlot,
   type PeriodSlotSelection,
 } from '@/lib/periodBooking';
@@ -54,7 +54,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
   );
   const slot = useMemo(() => (context ? normalizePeriodSlot(rawSlot, context) : EMPTY_PERIOD_SLOT), [rawSlot, context]);
 
-  const dateRange = isPeriodSlotComplete(slot) ? toEquipmentDateRange(slot.startDay, slot.endDay) : null;
+  const dateRange = isPeriodDateRangeComplete(slot) ? toEquipmentDateRange(slot.startDay, slot.endDay) : null;
   const start = dateRange?.start ?? null;
   const end = dateRange?.end ?? null;
   const stock = useEquipmentPeriodStock(equipment.id, start, end, stockVersion);
@@ -63,16 +63,16 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
   const maximum = Math.min(stock.available ?? 0, requestLimit ?? Number.POSITIVE_INFINITY);
   const quantity = Math.max(1, Math.min(requestedQuantity, maximum));
   const hasStock = stock.available !== null && stock.available > 0;
-  const canSubmit = isPeriodSlotComplete(slot) && hasStock && motif.trim().length > 0 && !stock.loading && !isSubmitting;
+  const canSubmit = isPeriodDateRangeComplete(slot) && hasStock && motif.trim().length > 0 && !stock.loading && !isSubmitting;
 
   let hint: string | null = null;
-  if (!isPeriodSlotComplete(slot)) hint = 'Choisissez vos dates et la période souhaitée.';
+  if (!isPeriodDateRangeComplete(slot)) hint = 'Choisissez vos dates ; la période est facultative.';
   else if (stock.available === 0) hint = 'Aucune unité disponible sur cette période.';
   else if (motif.trim().length === 0) hint = 'Indiquez le motif de votre événement.';
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canSubmit || !dateRange || !isPeriodSlotComplete(slot)) return;
+    if (!canSubmit || !dateRange || !isPeriodDateRangeComplete(slot)) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -98,7 +98,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
     }
   };
 
-  if (isCreated && isPeriodSlotComplete(slot)) {
+  if (isCreated && isPeriodDateRangeComplete(slot)) {
     return (
       <RequestSuccessModal
         isOpen={isCreated}
@@ -108,7 +108,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
           slot.startDay === slot.endDay
             ? `le ${formatLongDay(slot.startDay)}`
             : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
-        }, période ${formatBookingPeriod(slot.period)} a bien été enregistrée. Elle est en attente de validation par la mairie.`}
+        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'sans préférence horaire'} a bien été enregistrée. Elle est en attente de validation par la mairie.`}
         followHref="/historique"
       />
     );
@@ -165,7 +165,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                 <p role="status" className="text-body-sm text-muted">
                   {occupancy.loading && !context
                     ? 'Vérification des disponibilités…'
-                    : 'Touchez le jour de retrait, puis le jour de restitution et choisissez une période.'}
+                    : 'Touchez le jour de retrait puis celui de restitution ; la période horaire est facultative.'}
                 </p>
                 {occupancy.occupancy && (
                   <p className="text-body-sm text-ink">
@@ -198,7 +198,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div role="status">
                     <p className="text-body-sm text-muted">
-                      {!isPeriodSlotComplete(slot) && 'Choisissez d’abord vos dates et une période.'}
+                      {!isPeriodDateRangeComplete(slot) && 'Choisissez d’abord vos dates.'}
                       {stock.loading && 'Vérification du stock…'}
                       {stock.failed && 'Stock impossible à vérifier.'}
                       {stock.available !== null && `${stock.available} disponible${stock.available > 1 ? 's' : ''} sur cette période`}

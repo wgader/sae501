@@ -105,9 +105,9 @@ final class RoomReservationController extends AbstractController
                 Response::HTTP_BAD_REQUEST,
             );
         }
-        if (!$forCampaign && (!is_string($period) || !ReservationPeriod::isValid($period))) {
+        if (null !== $period && (!is_string($period) || !ReservationPeriod::isValid($period))) {
             return $this->json(
-                ['message' => 'La période de réservation est obligatoire et invalide.'],
+                ['message' => 'La période de réservation est invalide.'],
                 Response::HTTP_BAD_REQUEST,
             );
         }

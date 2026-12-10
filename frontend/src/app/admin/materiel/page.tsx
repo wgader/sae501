@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import EquipmentFormModal from '@/components/admin/EquipmentFormModal';
-import EquipmentStockModal from '@/components/admin/EquipmentStockModal';
 import EquipmentArchiveDialog from '@/components/admin/equipment/EquipmentArchiveDialog';
 import EquipmentFilters, { type EquipmentStatusFilter } from '@/components/admin/equipment/EquipmentFilters';
 import EquipmentInventory from '@/components/admin/equipment/EquipmentInventory';
@@ -30,7 +29,6 @@ export default function AdminMaterielPage() {
   const [statusFilter, setStatusFilter] = useState<EquipmentStatusFilter>('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Equipment | null>(null);
-  const [adjustingItem, setAdjustingItem] = useState<Equipment | null>(null);
   const [archivingItem, setArchivingItem] = useState<Equipment | null>(null);
 
   const loadData = useCallback(async () => {
@@ -137,7 +135,6 @@ export default function AdminMaterielPage() {
             error={error}
             brokenImageIds={brokenImageIds}
             onBrokenImage={(id) => setBrokenImageIds((current) => (current.includes(id) ? current : [...current, id]))}
-            onAdjust={setAdjustingItem}
             onEdit={(item) => {
               setEditingItem(item);
               setIsFormOpen(true);
@@ -153,19 +150,6 @@ export default function AdminMaterielPage() {
             editingItem={editingItem}
             onClose={closeForm}
             onSaved={handleSaved}
-            onError={(message) => showFeedback('danger', message)}
-          />
-        )}
-        {adjustingItem && (
-          <EquipmentStockModal
-            key={adjustingItem.id}
-            equipment={adjustingItem}
-            onClose={() => setAdjustingItem(null)}
-            onSaved={(updated) => {
-              replaceItem(updated);
-              setAdjustingItem(null);
-              showFeedback('success', `Stock mis à jour pour « ${updated.designation} ».`);
-            }}
             onError={(message) => showFeedback('danger', message)}
           />
         )}

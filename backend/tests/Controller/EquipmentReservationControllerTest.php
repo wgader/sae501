@@ -57,7 +57,7 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
         self::assertSame(['09:00', '12:00', 'Services techniques', 2], [$data['deskOpening'], $data['deskClosing'], $data['pickupLocation'], $data['maxQuantityPerRequest']]);
     }
 
-    public function testReservationRequiresAValidPeriod(): void
+    public function testReservationRejectsAnInvalidPeriod(): void
     {
         $this->authenticateMember();
         $equipment = $this->createEquipment();
@@ -66,6 +66,18 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
 
         $this->assertResponseStatusCodeSame(422);
         self::assertSame('La période de réservation est invalide.', $this->message());
+    }
+
+    public function testReservationCanBeSubmittedWithoutAPeriod(): void
+    {
+        $this->authenticateMember();
+        $equipment = $this->createEquipment();
+
+        $this->reserve($equipment, '+10 days 09:00', '+11 days 12:00', period: null);
+
+        $this->assertResponseStatusCodeSame(201);
+        $reservation = $this->em->getRepository(ReservationMateriel::class)->findOneBy(['motifEvenement' => 'Fête de quartier']);
+        self::assertNull($reservation?->getPeriode());
     }
 
     public function testReservationCannotStartMoreThanAYearAhead(): void
@@ -150,7 +162,7 @@ final class EquipmentReservationControllerTest extends ControllerRouteTestCase
     }
 
     /** Les dates sont celles du formulaire, en heure de Paris. */
-    private function reserve(Materiel $equipment, string $start, string $end, int $quantity = 1, string $period = 'afternoon'): void
+    private function reserve(Materiel $equipment, string $start, string $end, int $quantity = 1, ?string $period = 'afternoon'): void
     {
         $paris = new \DateTimeZone('Europe/Paris');
         $this->requestJson('POST', '/api/equipment/reservations', [

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import Notice from '@/components/ui/Notice';
 import { formatLongDay } from '@/lib/bookingAvailability';
-import { countPeriodDays, formatBookingPeriod, isPeriodSlotComplete, type PeriodSlotSelection } from '@/lib/periodBooking';
+import { countPeriodDays, formatBookingPeriod, isPeriodDateRangeComplete, type PeriodSlotSelection } from '@/lib/periodBooking';
 
 interface EquipmentReservationPanelProps {
   slot: PeriodSlotSelection;
@@ -34,7 +34,7 @@ export default function EquipmentReservationPanel({
       <h2 className="text-lg font-black text-ink">Votre réservation</h2>
       {selectionControls}
 
-      {isPeriodSlotComplete(slot) ? (
+      {isPeriodDateRangeComplete(slot) ? (
         <dl className="grid gap-3 border-t border-line pt-4 text-body-sm sm:grid-cols-2">
           <div>
             <dt className={termClassName}>Retrait</dt>
@@ -51,7 +51,7 @@ export default function EquipmentReservationPanel({
             </div>
             <div>
               <dt className={termClassName}>Période souhaitée</dt>
-              <dd className={valueClassName}>{formatBookingPeriod(slot.period)}</dd>
+              <dd className={valueClassName}>{slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence'}</dd>
             </div>
             <div className="sm:col-span-2">
               <dt className={termClassName}>Quantité</dt>

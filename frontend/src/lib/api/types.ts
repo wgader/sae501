@@ -132,7 +132,7 @@ export type EquipmentReservationInput = {
   motifEvenement: string;
   dateRetrait: string;
   dateRestitution: string;
-  periode: BookingPeriod;
+  periode: BookingPeriod | null;
   lignes: EquipmentReservationLineInput[];
 };
 
@@ -521,7 +521,7 @@ export type CreateRoomReservationInput = {
   motifEvenement: string;
   dateDebut: string;
   dateFin: string;
-  periode?: BookingPeriod;
+  periode?: BookingPeriod | null;
   capaciteAttendue?: number | null;
   justificatif?: File | null;
   /** Demande de campagne (arbitrée par la mairie) plutôt que réservation ponctuelle. */

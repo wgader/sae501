@@ -36,15 +36,15 @@ final class EquipmentReservationService
         string $motif,
         \DateTimeImmutable $start,
         \DateTimeImmutable $end,
-        string $period,
+        ?string $period,
         array $lines,
     ): ReservationMateriel {
         if ('' === $motif) {
             throw new \InvalidArgumentException("Le motif de l'événement est obligatoire.");
         }
 
-        if (!ReservationPeriod::isValid($period)) {
-            throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+        if (null !== $period && !ReservationPeriod::isValid($period)) {
+            throw new \InvalidArgumentException('La période de réservation est invalide.');
         }
 
         $zone = new \DateTimeZone(self::LOCAL_TIMEZONE);

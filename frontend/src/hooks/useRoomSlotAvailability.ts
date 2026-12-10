@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getRoomAvailability } from '@/lib/api/rooms';
 import type { PublicRoom } from '@/lib/api/types';
-import { isPeriodConflicted, isPeriodSlotComplete, periodDateRange, toPeriodBusyIntervals, type PeriodSlotSelection } from '@/lib/periodBooking';
+import { isPeriodConflicted, isPeriodDateRangeComplete, periodDateRange, toPeriodBusyIntervals, type PeriodSlotSelection } from '@/lib/periodBooking';
 import { logger } from '@/lib/logger';
 
 interface AvailabilityResult {
@@ -12,22 +12,22 @@ interface AvailabilityResult {
 }
 
 /**
- * Salles libres sur un créneau, pour les réservations ponctuelles (premier arrivé, premier servi).
- * Sans créneau (`null`), rien n'est vérifié et toutes les salles restent proposées.
+ * Salles libres sur des dates, pour les réservations ponctuelles (premier arrivé, premier servi).
+ * Sans dates (`null`), rien n'est vérifié et toutes les salles restent proposées.
  */
 export function useRoomSlotAvailability(rooms: PublicRoom[], slot: PeriodSlotSelection | null) {
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<AvailabilityResult | null>(null);
 
-  const range = slot && isPeriodSlotComplete(slot)
+  const range = slot && isPeriodDateRangeComplete(slot)
     ? periodDateRange(slot.startDay, slot.endDay)
     : null;
   const key = range && slot && rooms.length > 0
-    ? `${range.start}|${range.end}|${slot.period}|${rooms.map((room) => room.id).join(',')}|${version}`
+    ? `${range.start}|${range.end}|${slot.period ?? 'any'}|${rooms.map((room) => room.id).join(',')}|${version}`
     : null;
 
   useEffect(() => {
-    if (!key || !range || !slot || !isPeriodSlotComplete(slot)) return;
+    if (!key || !range || !slot || !isPeriodDateRangeComplete(slot)) return;
 
     let active = true;
 

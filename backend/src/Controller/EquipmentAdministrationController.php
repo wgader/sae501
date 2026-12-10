@@ -216,28 +216,40 @@ final class EquipmentAdministrationController extends AbstractController
             return $this->json(['message' => 'Données invalides.', 'errors' => $errors], Response::HTTP_BAD_REQUEST);
         }
 
+        $oldImage = null;
+        $newImage = null;
         if ($image instanceof UploadedFile) {
             $oldImage = $materiel->getImagePath();
             $newImage = $this->imageStorage->store($image, self::IMAGE_FOLDER);
             $materiel->setImagePath($newImage);
-            if (null !== $oldImage) {
-                $this->imageStorage->delete($oldImage, self::IMAGE_FOLDER);
+        }
+
+        $changesPersisted = false;
+        try {
+            if (null !== $stockToUpdate) {
+                try {
+                    $this->stockService->adjustStock($materiel, $stockToUpdate, $reason, $agent, $force);
+                } catch (StockConflictException $conflictException) {
+                    return $this->json([
+                        'message' => $conflictException->getMessage(),
+                        'hasConflict' => true,
+                        'maxBooked' => $conflictException->getMaxBooked(),
+                        'conflictingReservations' => $conflictException->getConflicts(),
+                    ], Response::HTTP_CONFLICT);
+                }
+            } else {
+                $this->entityManager->flush();
+            }
+            $changesPersisted = true;
+        } finally {
+            if (!$changesPersisted && null !== $newImage) {
+                $materiel->setImagePath($oldImage);
+                $this->imageStorage->delete($newImage, self::IMAGE_FOLDER);
             }
         }
 
-        if (null !== $stockToUpdate) {
-            try {
-                $this->stockService->adjustStock($materiel, $stockToUpdate, $reason, $agent, $force);
-            } catch (StockConflictException $conflictException) {
-                return $this->json([
-                    'message' => $conflictException->getMessage(),
-                    'hasConflict' => true,
-                    'maxBooked' => $conflictException->getMaxBooked(),
-                    'conflictingReservations' => $conflictException->getConflicts(),
-                ], Response::HTTP_CONFLICT);
-            }
-        } else {
-            $this->entityManager->flush();
+        if (null !== $oldImage) {
+            $this->imageStorage->delete($oldImage, self::IMAGE_FOLDER);
         }
 
         return $this->json(self::serializeEquipment($materiel));

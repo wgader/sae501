@@ -111,7 +111,7 @@ test.describe('Choix d’une salle', () => {
         if (attendees !== undefined) {
             await page.getByLabel('Nombre de personnes').fill(String(attendees));
         }
-        await page.getByRole('button', { name: 'Valider le créneau' }).click();
+        await page.getByRole('button', { name: 'Valider la recherche' }).click();
     };
 
     test('La recherche préalable, les capacités et les équipements filtrent les résultats', async ({ page }) => {
@@ -174,8 +174,27 @@ test.describe('Choix d’une salle', () => {
         // Au-delà de trois jours, le clic commence une nouvelle sélection.
         await dayButton(page, 8).click();
         await dayButton(page, 12).click();
-        await expect(page.getByRole('group', { name: /Période · .* 12 / })).toBeVisible();
+        await expect(page.getByRole('group', { name: /Période facultative · .* 12 / })).toBeVisible();
         await page.getByRole('button', { name: 'Soirée', exact: true }).click();
         await expect(page.getByText('Période sélectionnée : Soirée')).toBeVisible();
+    });
+
+    test('La recherche et la réservation de salle acceptent une période non précisée', async ({ page }) => {
+        await mockApi(page, false);
+        await page.goto('/salles');
+        await page.getByRole('button', { name: /Sélectionner un créneau/ }).click();
+        await page.getByRole('button', { name: 'Mois suivant' }).click();
+        await dayButton(page, 15).first().click();
+        await page.getByRole('button', { name: 'Valider la recherche' }).click();
+
+        await page.locator('article', { hasText: 'Salle libre accessible' })
+            .getByRole('button', { name: /Réserver|Choisir cette salle/ })
+            .click();
+        await page.getByLabel(/Motif de l’événement/).fill('Assemblée générale');
+        const submit = page.getByRole('button', { name: 'Confirmer la demande' });
+        await expect(submit).toBeEnabled();
+        await submit.click();
+
+        await expect(page.getByText(/sans préférence horaire/)).toBeVisible();
     });
 });

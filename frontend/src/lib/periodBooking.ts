@@ -36,6 +36,12 @@ export const EMPTY_PERIOD_SLOT: PeriodSlotSelection = {
   period: null,
 };
 
+export function isPeriodDateRangeComplete(
+  slot: PeriodSlotSelection,
+): slot is PeriodSlotSelection & { startDay: string; endDay: string } {
+  return Boolean(slot.startDay && slot.endDay);
+}
+
 export function toPeriodBusyIntervals(slots: OccupiedSlot[]): PeriodBusyInterval[] {
   return slots.map((slot) => ({
     startDay: slot.start.slice(0, 10),
@@ -61,7 +67,7 @@ export function isPeriodAvailable(
 export function isPeriodConflicted(
   startDay: string,
   endDay: string,
-  period: BookingPeriod,
+  period: BookingPeriod | null,
   busyIntervals: PeriodBusyInterval[],
 ): boolean {
   return busyIntervals.some(

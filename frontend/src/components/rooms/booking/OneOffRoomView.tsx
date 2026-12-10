@@ -17,9 +17,11 @@ import {
   readBookingClock,
 } from '@/lib/bookingAvailability';
 import {
+  BOOKING_PERIODS,
   countPeriodDays,
   formatBookingPeriod,
-  isPeriodSlotComplete,
+  getAvailablePeriods,
+  isPeriodDateRangeComplete,
   normalizePeriodSlot,
   type PeriodAvailabilityContext,
   type PeriodSlotSelection,
@@ -59,18 +61,22 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
   const imageUrl = getMediaUrl(room.imageUrl);
   const exceedsCapacity = attendees !== '' && attendees > room.capaciteMax;
   const invalidAttendees = attendees !== '' && attendees <= 0;
+  const availablePeriods = getAvailablePeriods(slot, context);
+  const periodCanBeOmitted = slot.period !== null || availablePeriods.length === BOOKING_PERIODS.length;
   const canSubmit =
-    isPeriodSlotComplete(slot) && !occupancy.loading && !occupancy.failed && motif.trim().length > 0 && !exceedsCapacity && !invalidAttendees && !isSubmitting;
+    isPeriodDateRangeComplete(slot) && periodCanBeOmitted && !occupancy.loading && !occupancy.failed && motif.trim().length > 0 && !exceedsCapacity && !invalidAttendees && !isSubmitting;
 
-  const missingStep = !isPeriodSlotComplete(slot)
-    ? 'Choisissez vos dates et une période.'
-    : motif.trim().length === 0
-      ? 'Indiquez le motif de votre événement.'
-      : null;
+  const missingStep = !isPeriodDateRangeComplete(slot)
+    ? 'Choisissez vos dates ; la période est facultative.'
+    : !periodCanBeOmitted
+      ? 'Choisissez une période disponible ou des dates libres toute la journée.'
+      : motif.trim().length === 0
+        ? 'Indiquez le motif de votre événement.'
+        : null;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canSubmit || !isPeriodSlotComplete(slot)) return;
+    if (!canSubmit || !isPeriodDateRangeComplete(slot)) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -105,7 +111,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
     }
   };
 
-  if (isCreated && isPeriodSlotComplete(slot)) {
+  if (isCreated && isPeriodDateRangeComplete(slot)) {
     return (
       <RequestSuccessModal
         isOpen={isCreated}
@@ -115,7 +121,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
           slot.startDay === slot.endDay
             ? `le ${formatLongDay(slot.startDay)}`
             : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
-        }, période ${formatBookingPeriod(slot.period)} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
+        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'sans préférence horaire'} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
         followHref="/historique"
       />
     );
@@ -256,7 +262,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
               Choisissez votre créneau
             </h2>
             <p role="status" className="mt-1 mb-5 text-body-sm text-muted">
-              {occupancy.loading ? 'Vérification des disponibilités…' : 'Sélectionnez les dates et la période souhaitées.'}
+              {occupancy.loading ? 'Vérification des disponibilités…' : 'Sélectionnez les dates ; la période est facultative.'}
             </p>
             {occupancy.failed ? (
               <Notice
@@ -271,7 +277,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
                 Impossible de charger le calendrier de cette salle.
               </Notice>
             ) : (
-              <SlotPicker slot={slot} context={context} onChange={setRawSlot} singleMonth />
+              <SlotPicker slot={slot} context={context} onChange={setRawSlot} singleMonth noPreferenceDisabled />
             )}
           </section>
 
@@ -279,7 +285,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
             <h2 id="room-summary-title" className="text-lg font-black text-ink">
               Récapitulatif
             </h2>
-            {isPeriodSlotComplete(slot) ? (
+            {isPeriodDateRangeComplete(slot) ? (
               <dl className="space-y-3 border-t border-line pt-4 text-body-sm">
                 <div>
                   <dt className="text-label font-bold uppercase tracking-label text-muted">
@@ -292,13 +298,13 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
                     {slot.startDay === slot.endDay ? 'Période' : 'Au'}
                   </dt>
                   <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                    {slot.startDay === slot.endDay ? formatBookingPeriod(slot.period) : formatLongDay(slot.endDay)}
+                    {slot.startDay === slot.endDay ? (slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence') : formatLongDay(slot.endDay)}
                   </dd>
                 </div>
                 {slot.startDay !== slot.endDay && (
                   <div>
                     <dt className="text-label font-bold uppercase tracking-label text-muted">Période</dt>
-                    <dd className="mt-0.5 font-bold text-ink">{formatBookingPeriod(slot.period)}</dd>
+                    <dd className="mt-0.5 font-bold text-ink">{slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence'}</dd>
                   </div>
                 )}
                 <div>

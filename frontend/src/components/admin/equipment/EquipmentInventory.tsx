@@ -10,12 +10,11 @@ interface EquipmentInventoryProps {
   error: string | null;
   brokenImageIds: number[];
   onBrokenImage: (id: number) => void;
-  onAdjust: (item: Equipment) => void;
   onEdit: (item: Equipment) => void;
   onArchive: (item: Equipment) => void;
 }
 
-export default function EquipmentInventory({ items, loading, error, brokenImageIds, onBrokenImage, onAdjust, onEdit, onArchive }: EquipmentInventoryProps) {
+export default function EquipmentInventory({ items, loading, error, brokenImageIds, onBrokenImage, onEdit, onArchive }: EquipmentInventoryProps) {
   if (loading) {
     return (
       <p role="status" className="py-16 text-center text-body-sm text-muted">
@@ -40,7 +39,6 @@ export default function EquipmentInventory({ items, loading, error, brokenImageI
             item={item}
             hasBrokenImage={brokenImageIds.includes(item.id)}
             onBrokenImage={onBrokenImage}
-            onAdjust={onAdjust}
             onEdit={onEdit}
             onArchive={onArchive}
           />

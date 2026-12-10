@@ -25,7 +25,7 @@ import {
 import {
   EMPTY_PERIOD_SLOT,
   formatBookingPeriod,
-  isPeriodSlotComplete,
+  isPeriodDateRangeComplete,
   type PeriodAvailabilityContext,
 } from '@/lib/periodBooking';
 import { DEFAULT_ROOM_FILTERS, countActiveRoomFilters, matchesRoomFilters } from '@/lib/roomFilters';
@@ -82,7 +82,7 @@ export default function OneOffBookingPage() {
     };
   }, []);
 
-  const searchedSlot = hasSearched && isPeriodSlotComplete(search.slot) ? search.slot : null;
+  const searchedSlot = hasSearched && isPeriodDateRangeComplete(search.slot) ? search.slot : null;
   const availability = useRoomSlotAvailability(rooms, searchedSlot);
 
   const context = useMemo<PeriodAvailabilityContext | null>(
@@ -152,7 +152,10 @@ export default function OneOffBookingPage() {
       ? formatShortDay(searchedSlot.startDay)
       : `${formatShortDay(searchedSlot.startDay)} → ${formatShortDay(searchedSlot.endDay)}`
     : 'Ajouter des dates';
-  const periodLabel = searchedSlot ? formatBookingPeriod(searchedSlot.period) : 'Ajouter une période';
+  let periodLabel = 'Ajouter une période';
+  if (searchedSlot) {
+    periodLabel = searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Sans préférence';
+  }
   const attendeesLabel = search.attendees === '' ? 'Combien ?' : `${search.attendees} pers.`;
   const segments = [
     { label: 'Dates', value: datesLabel },
@@ -276,7 +279,7 @@ export default function OneOffBookingPage() {
                     {formatShortDay(searchedSlot.startDay)}
                     {searchedSlot.startDay !== searchedSlot.endDay && ` → ${formatShortDay(searchedSlot.endDay)}`}
                     {' · '}
-                    {formatBookingPeriod(searchedSlot.period)}
+                    {searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Sans préférence'}
                   </p>
                 )}
               </div>

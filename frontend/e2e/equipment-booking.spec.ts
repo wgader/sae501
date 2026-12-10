@@ -110,4 +110,19 @@ test.describe('Réservation de matériel', () => {
         await expect(recap.getByRole('definition').getByText('Matin', { exact: true })).toBeVisible();
         await expect(recap.getByText('2 jours', { exact: true })).toBeVisible();
     });
+
+    test('Une réservation peut être envoyée sans choisir de période horaire', async ({ page }) => {
+        await mockApi(page);
+        await page.goto('/materiel/reserver?id=5');
+        await page.getByRole('button', { name: 'Mois suivant' }).click();
+        await dayButton(page, 3).click();
+        await dayButton(page, 4).click();
+        await page.getByLabel('Motif de l’événement *').fill('Fête de quartier');
+
+        const submit = page.getByRole('button', { name: 'Valider la demande' });
+        await expect(submit).toBeEnabled();
+        await submit.click();
+
+        await expect(page.getByText(/période sans préférence horaire/)).toBeVisible();
+    });
 });
