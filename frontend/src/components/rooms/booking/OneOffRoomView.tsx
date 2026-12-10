@@ -121,7 +121,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
           slot.startDay === slot.endDay
             ? `le ${formatLongDay(slot.startDay)}`
             : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
-        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'sans préférence horaire'} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
+        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'non précisée'} a bien été enregistrée. Le créneau est bloqué pour votre association jusqu’à la décision de la mairie.`}
         followHref="/historique"
       />
     );
@@ -277,7 +277,7 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
                 Impossible de charger le calendrier de cette salle.
               </Notice>
             ) : (
-              <SlotPicker slot={slot} context={context} onChange={setRawSlot} singleMonth noPreferenceDisabled />
+              <SlotPicker slot={slot} context={context} onChange={setRawSlot} singleMonth />
             )}
           </section>
 
@@ -298,13 +298,13 @@ export default function OneOffRoomView({ room, rules, initialSlot, initialAttend
                     {slot.startDay === slot.endDay ? 'Période' : 'Au'}
                   </dt>
                   <dd className="mt-0.5 font-bold text-ink first-letter:uppercase">
-                    {slot.startDay === slot.endDay ? (slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence') : formatLongDay(slot.endDay)}
+                    {slot.startDay === slot.endDay ? (slot.period ? formatBookingPeriod(slot.period) : 'Non précisée') : formatLongDay(slot.endDay)}
                   </dd>
                 </div>
                 {slot.startDay !== slot.endDay && (
                   <div>
                     <dt className="text-label font-bold uppercase tracking-label text-muted">Période</dt>
-                    <dd className="mt-0.5 font-bold text-ink">{slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence'}</dd>
+                    <dd className="mt-0.5 font-bold text-ink">{slot.period ? formatBookingPeriod(slot.period) : 'Non précisée'}</dd>
                   </div>
                 )}
                 <div>

@@ -195,6 +195,6 @@ test.describe('Choix d’une salle', () => {
         await expect(submit).toBeEnabled();
         await submit.click();
 
-        await expect(page.getByText(/sans préférence horaire/)).toBeVisible();
+        await expect(page.getByText(/période non précisée/)).toBeVisible();
     });
 });

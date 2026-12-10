@@ -68,7 +68,6 @@ export default function OneOffSearchDialog({ open, value, context, onApply, onCl
           context={context}
           onChange={(next) => setDraft((current) => ({ ...current, slot: next }))}
           singleMonth
-          noPreferenceDisabled
         />
         <div>
           <label htmlFor={attendeesId} className={fieldLabelVariants()}>

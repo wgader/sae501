@@ -51,7 +51,7 @@ export default function EquipmentReservationPanel({
             </div>
             <div>
               <dt className={termClassName}>Période souhaitée</dt>
-              <dd className={valueClassName}>{slot.period ? formatBookingPeriod(slot.period) : 'Sans préférence'}</dd>
+              <dd className={valueClassName}>{slot.period ? formatBookingPeriod(slot.period) : 'Non précisée'}</dd>
             </div>
             <div className="sm:col-span-2">
               <dt className={termClassName}>Quantité</dt>

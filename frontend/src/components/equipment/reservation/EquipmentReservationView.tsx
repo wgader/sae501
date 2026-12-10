@@ -108,7 +108,7 @@ export default function EquipmentReservationView({ equipment }: EquipmentReserva
           slot.startDay === slot.endDay
             ? `le ${formatLongDay(slot.startDay)}`
             : `du ${formatLongDay(slot.startDay)} au ${formatLongDay(slot.endDay)}`
-        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'sans préférence horaire'} a bien été enregistrée. Elle est en attente de validation par la mairie.`}
+        }, période ${slot.period ? formatBookingPeriod(slot.period) : 'non précisée'} a bien été enregistrée. Elle est en attente de validation par la mairie.`}
         followHref="/historique"
       />
     );

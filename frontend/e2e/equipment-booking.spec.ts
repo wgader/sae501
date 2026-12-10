@@ -123,6 +123,6 @@ test.describe('Réservation de matériel', () => {
         await expect(submit).toBeEnabled();
         await submit.click();
 
-        await expect(page.getByText(/période sans préférence horaire/)).toBeVisible();
+        await expect(page.getByText(/période non précisée/)).toBeVisible();
     });
 });

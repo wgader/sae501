@@ -154,7 +154,7 @@ export default function OneOffBookingPage() {
     : 'Ajouter des dates';
   let periodLabel = 'Ajouter une période';
   if (searchedSlot) {
-    periodLabel = searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Sans préférence';
+    periodLabel = searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Non précisée';
   }
   const attendeesLabel = search.attendees === '' ? 'Combien ?' : `${search.attendees} pers.`;
   const segments = [
@@ -279,7 +279,7 @@ export default function OneOffBookingPage() {
                     {formatShortDay(searchedSlot.startDay)}
                     {searchedSlot.startDay !== searchedSlot.endDay && ` → ${formatShortDay(searchedSlot.endDay)}`}
                     {' · '}
-                    {searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Sans préférence'}
+                    {searchedSlot.period ? formatBookingPeriod(searchedSlot.period) : 'Non précisée'}
                   </p>
                 )}
               </div>

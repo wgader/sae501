@@ -22,7 +22,6 @@ interface SlotPickerProps {
   recurrenceFrequency?: string;
   recurrenceStart?: string | null;
   singleMonth?: boolean;
-  noPreferenceDisabled?: boolean;
 }
 
 const periodVariants = cva(
@@ -46,7 +45,6 @@ export default function SlotPicker({
   recurrenceFrequency,
   recurrenceStart,
   singleMonth = false,
-  noPreferenceDisabled = false,
 }: SlotPickerProps) {
   const { rules, today } = context;
 
@@ -105,37 +103,24 @@ export default function SlotPicker({
         <legend className="text-label font-bold uppercase tracking-label text-muted">
           Période facultative {slot.startDay ? `· ${formatShortDay(slot.startDay)}` : ''}
         </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <button
-            type="button"
-            disabled={noPreferenceDisabled && availablePeriods.length !== BOOKING_PERIODS.length}
-            aria-pressed={slot.period === null}
-            onClick={() => onChange({ ...slot, period: null })}
-            className={periodVariants({ selected: slot.period === null })}
-          >
-            Sans préférence
-          </button>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {BOOKING_PERIODS.map(({ value, label }) => (
             <button
               key={value}
               type="button"
               disabled={!availablePeriods.includes(value)}
               aria-pressed={slot.period === value}
-              onClick={() => onChange({ ...slot, period: value })}
+              onClick={() => onChange({ ...slot, period: slot.period === value ? null : value })}
               className={periodVariants({ selected: slot.period === value })}
             >
               {label}
             </button>
           ))}
         </div>
+        <p className="text-meta text-muted">Le choix de la période est facultatif.</p>
         {slot.period && (
           <p className="text-meta text-muted">
             Période sélectionnée : {formatBookingPeriod(slot.period)}
-          </p>
-        )}
-        {noPreferenceDisabled && slot.startDay && availablePeriods.length !== BOOKING_PERIODS.length && (
-          <p className="text-meta text-muted">
-            Sans préférence, toute la journée doit être libre.
           </p>
         )}
         {noPeriodLeft && (
