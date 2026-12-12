@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/account/profile')]
 final class AccountProfileController extends AbstractController
@@ -22,6 +23,21 @@ final class AccountProfileController extends AbstractController
     public function show(#[CurrentUser] User $user): JsonResponse
     {
         return $this->json(self::serializeProfile($user));
+    }
+
+    #[Route('/bank-details', name: 'account_profile_bank_details', methods: ['GET'])]
+    #[IsGranted('ROLE_ASSOCIATION')]
+    public function showBankDetails(#[CurrentUser] User $user): JsonResponse
+    {
+        $association = $user->getAssociation();
+        if (null === $association) {
+            return $this->json(['message' => 'Votre compte n’est rattaché à aucune association.'], Response::HTTP_FORBIDDEN);
+        }
+
+        return $this->json([
+            'bic' => $association->getBic(),
+            'iban' => $association->getIban(),
+        ]);
     }
 
     /**

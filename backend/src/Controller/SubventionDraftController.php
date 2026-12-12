@@ -45,7 +45,7 @@ final class SubventionDraftController extends AbstractController
     }
 
     #[Route('/{id}/submit', name: 'app_grant_draft_submit', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function submit(int $id, #[CurrentUser] User $user): JsonResponse
+    public function submit(int $id, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $association = $user->getAssociation();
         if (null === $association || !$association->isModuleSubventionActif()) {
@@ -57,8 +57,21 @@ final class SubventionDraftController extends AbstractController
             return $draft;
         }
 
+        $payload = $this->decodeOptionalPayload($request);
+        if ($payload instanceof JsonResponse) {
+            return $payload;
+        }
+        $saveBankDetailsToProfile = $payload['saveBankDetailsToProfile'] ?? false;
+        if (!is_bool($saveBankDetailsToProfile)) {
+            return $this->json(['message' => 'Le choix de mémoriser les coordonnées bancaires est invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
         try {
-            $this->draftService->submit($draft, count($this->documentService->listDocuments($draft)));
+            $this->draftService->submit(
+                $draft,
+                count($this->documentService->listDocuments($draft)),
+                $saveBankDetailsToProfile,
+            );
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -249,5 +262,17 @@ final class SubventionDraftController extends AbstractController
         }
 
         return $payload;
+    }
+
+    /**
+     * @return array<string, mixed>|JsonResponse
+     */
+    private function decodeOptionalPayload(Request $request): array|JsonResponse
+    {
+        if ('' === trim($request->getContent())) {
+            return [];
+        }
+
+        return $this->decodePayload($request);
     }
 }

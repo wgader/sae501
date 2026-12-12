@@ -230,6 +230,11 @@ export type AccountProfile = {
   moduleEvenementActif?: boolean | null;
 };
 
+export type AssociationBankDetails = {
+  bic: string | null;
+  iban: string | null;
+};
+
 export type MunicipalAgent = {
   id: number;
   nom: string;

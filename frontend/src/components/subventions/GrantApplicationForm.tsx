@@ -12,6 +12,7 @@ import Notice from '@/components/ui/Notice';
 import { useGrantAutosave } from '@/hooks/useGrantAutosave';
 import {
   createGrantDraft,
+  getAssociationBankDetails,
   getGrantDocuments,
   getGrantDrafts,
   getSubmittedGrants,
@@ -48,6 +49,9 @@ export default function GrantApplicationForm() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasLoadedSavedBankDetails, setHasLoadedSavedBankDetails] = useState(false);
+  const [savedBankDetails, setSavedBankDetails] = useState<{ bic: string; iban: string } | null>(null);
+  const [saveBankDetailsToProfile, setSaveBankDetailsToProfile] = useState(false);
   const [pageError, setPageError] = useState('');
   const [documentError, setDocumentError] = useState('');
   const [notice, setNotice] = useState('');
@@ -89,6 +93,33 @@ export default function GrantApplicationForm() {
 
   const activeDraftId = activeDraft?.id;
   useEffect(() => {
+    if (activeDraftId === undefined || step !== 'project' || hasLoadedSavedBankDetails) return;
+
+    let isActive = true;
+    getAssociationBankDetails()
+      .then(({ bic, iban }) => {
+        if (!isActive) return;
+        if (bic && iban) {
+          setSavedBankDetails({
+            bic: normalizeBankingCode(bic),
+            iban: normalizeBankingCode(iban),
+          });
+        }
+        setHasLoadedSavedBankDetails(true);
+      })
+      .catch((error: unknown) => {
+        if (isActive) {
+          setPageError(errorMessage(error, 'Impossible de charger les coordonnées bancaires enregistrées.'));
+          setHasLoadedSavedBankDetails(true);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [activeDraftId, hasLoadedSavedBankDetails, step]);
+
+  useEffect(() => {
     if (activeDraftId === undefined) return;
 
     let isActive = true;
@@ -115,6 +146,7 @@ export default function GrantApplicationForm() {
   const openDraft = (draft: GrantDraft) => {
     clearMessages();
     setActiveDraft(draft);
+    setSaveBankDetailsToProfile(false);
     const draftForm = grantFormFromDraft(draft);
     setForm(draftForm);
     // Un brouillon déjà complet (nom, montant, RIB) reprend aux pièces justificatives.
@@ -184,7 +216,7 @@ export default function GrantApplicationForm() {
     setIsSubmitting(true);
     clearMessages();
     try {
-      const sent = await submitGrant(activeDraft.id);
+      const sent = await submitGrant(activeDraft.id, saveBankDetailsToProfile);
       setDrafts((current) => current.filter((draft) => draft.id !== sent.id));
       setSubmitted((current) => [sent, ...current]);
       backToDrafts();
@@ -194,6 +226,15 @@ export default function GrantApplicationForm() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const useSavedBankDetails = () => {
+    if (!savedBankDetails) return;
+    setNotice('');
+    setForm((current) => ({ ...current, ...savedBankDetails }));
+    setFieldErrors((current) => ({ ...current, bic: undefined, iban: undefined }));
+    setIsDirty(true);
+    setNotice('Les coordonnées bancaires du profil ont été reprises dans la demande.');
   };
 
   const updateField = (field: keyof GrantFormState, value: string) => {
@@ -210,6 +251,7 @@ export default function GrantApplicationForm() {
     setStep('project');
     setDocuments([]);
     setIsDirty(false);
+    setSaveBankDetailsToProfile(false);
   };
 
   return (
@@ -244,10 +286,11 @@ export default function GrantApplicationForm() {
             form={form}
             errors={fieldErrors}
             isSaving={isSaving}
+            hasSavedBankDetails={savedBankDetails !== null}
             onChange={updateField}
+            onUseSavedBankDetails={useSavedBankDetails}
             onSaveDraft={() => void saveDraft('Votre brouillon a été enregistré.')}
             onContinue={() => void continueToDocuments()}
-            onBack={backToDrafts}
           />
         )}
 
@@ -258,13 +301,14 @@ export default function GrantApplicationForm() {
             error={documentError}
             isUploading={isUploading}
             isSubmitting={isSubmitting}
+            saveBankDetailsToProfile={saveBankDetailsToProfile}
             onUpload={uploadDocument}
+            onSaveBankDetailsToProfileChange={setSaveBankDetailsToProfile}
             onSubmit={() => void submitDraft()}
             onEdit={() => {
               setNotice('');
               setStep('project');
             }}
-            onBack={backToDrafts}
             onSaveDraft={() => {
               backToDrafts();
               setNotice('Votre brouillon est enregistré avec ses pièces : reprenez-le quand vous voulez pour le transmettre.');

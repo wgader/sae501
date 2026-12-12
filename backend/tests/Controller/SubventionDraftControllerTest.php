@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Entity\Association;
+use App\Entity\DemandeSubvention;
 use App\Entity\DocumentJustificatif;
 use App\Entity\User;
 use App\Tests\Fixtures\UploadFixtures;
@@ -249,6 +250,63 @@ final class SubventionDraftControllerTest extends ControllerRouteTestCase
         $this->requestJson('PATCH', '/api/admin/grants/'.$draftId.'/decision', ['status' => 'Validée', 'montantAccorde' => '200.00']);
         $this->assertResponseIsSuccessful();
         $this->assertJsonContains(['statut' => 'Validée']);
+    }
+
+    public function testBankDetailsAreSavedToProfileOnlyWhenRequestedAndExistingRequestKeepsItsSnapshot(): void
+    {
+        $association = $this->createAssociation('Association coordonnées bancaires')
+            ->setBic('CMCIFRPP')
+            ->setIban('FR1420041010050500013M02606');
+        $this->em->flush();
+        $this->authenticateAsMember($association);
+
+        $this->requestJson('POST', '/api/grants', [
+            ...$this->formPayload(),
+            'bic' => 'BNPAFRPP',
+        ]);
+        $firstDraftId = $this->responseData()['id'];
+        $this->uploadPdf($firstDraftId);
+        $this->requestJson('POST', '/api/grants/'.$firstDraftId.'/submit', ['saveBankDetailsToProfile' => false]);
+        $this->assertResponseIsSuccessful();
+
+        $this->requestJson('POST', '/api/grants', [
+            ...$this->formPayload(),
+            'bic' => 'SOGEFRPP',
+        ]);
+        $secondDraftId = $this->responseData()['id'];
+        $this->uploadPdf($secondDraftId);
+        $this->requestJson('POST', '/api/grants/'.$secondDraftId.'/submit', ['saveBankDetailsToProfile' => true]);
+        $this->assertResponseIsSuccessful();
+
+        $this->em->clear();
+        $savedAssociation = $this->em->find(Association::class, $association->getId());
+        self::assertInstanceOf(Association::class, $savedAssociation);
+        self::assertSame('SOGEFRPP', $savedAssociation->getBic());
+        self::assertSame('FR1420041010050500013M02606', $savedAssociation->getIban());
+
+        $previousRequest = $this->em->find(DemandeSubvention::class, $firstDraftId);
+        self::assertInstanceOf(DemandeSubvention::class, $previousRequest);
+        self::assertSame('BNPAFRPP', $previousRequest->getBic());
+        self::assertSame('FR1420041010050500013M02606', $previousRequest->getIban());
+
+        $this->requestJson('GET', '/api/account/profile/bank-details');
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains([
+            'bic' => 'SOGEFRPP',
+            'iban' => 'FR1420041010050500013M02606',
+        ]);
+    }
+
+    public function testInvalidSaveBankDetailsChoiceIsRejected(): void
+    {
+        $this->authenticateAsMember($this->createAssociation('Association choix invalide'));
+        $this->requestJson('POST', '/api/grants', $this->formPayload());
+        $draftId = $this->responseData()['id'];
+        $this->uploadPdf($draftId);
+
+        $this->requestJson('POST', '/api/grants/'.$draftId.'/submit', ['saveBankDetailsToProfile' => 'yes']);
+
+        $this->assertResponseStatusCodeSame(400);
     }
 
     public function testSubmitStillRequiresBankDetailsAmountAndCoherentDates(): void

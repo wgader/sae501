@@ -3,6 +3,7 @@ import { clearSessions, storeSession, updateSessionIdentity, updateSessionLogo, 
 import type { ExternalEventFile } from './evenements';
 import type {
   AccountProfile,
+  AssociationBankDetails,
   EventAnnexes,
   RequestDocument,
   AssociationRequestDetail,
@@ -15,6 +16,14 @@ export function getAccountProfile(): Promise<AccountProfile> {
     '/api/account/profile',
     {},
     'Impossible de charger les informations du profil.',
+  );
+}
+
+export function getAssociationBankDetails(): Promise<AssociationBankDetails> {
+  return accountRequest<AssociationBankDetails>(
+    '/api/account/profile/bank-details',
+    {},
+    'Impossible de charger les coordonnées bancaires enregistrées.',
   );
 }
 
