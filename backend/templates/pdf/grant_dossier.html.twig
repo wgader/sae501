@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Dossier de subvention n°{{ grant.id }}</title>
+    <style>
+        @page { margin: 18mm; }
+        * { box-sizing: border-box; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #1E2420; line-height: 1.4; }
+        h1, h2, h3, p { margin: 0; }
+        header { border-bottom: 2px solid #146E67; padding-bottom: 10pt; }
+        .eyebrow, .label { color: #667068; font-size: 8pt; font-weight: bold; text-transform: uppercase; }
+        h1 { margin-top: 5pt; font-size: 19pt; }
+        .meta { margin-top: 5pt; color: #667068; }
+        .status { margin-top: 12pt; padding: 7pt 9pt; background: #DFE9DF; font-weight: bold; }
+        section { margin-top: 14pt; page-break-inside: avoid; }
+        h2 { margin-bottom: 7pt; color: #146E67; font-size: 12pt; }
+        .grid { display: table; width: 100%; table-layout: fixed; }
+        .cell { display: table-cell; width: 50%; padding-right: 10pt; vertical-align: top; }
+        .cell + .cell { padding-right: 0; padding-left: 10pt; }
+        .card { border: 1px solid #D9DED9; padding: 9pt; }
+        .field { margin-top: 7pt; }
+        .value { margin-top: 2pt; white-space: pre-wrap; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #CFEDE5; text-align: left; }
+        th, td { padding: 5pt 7pt; border-bottom: 1px solid #D9DED9; }
+        .amount { text-align: right; white-space: nowrap; }
+        .footer { margin-top: 18pt; border-top: 1px solid #D9DED9; padding-top: 7pt; color: #667068; font-size: 8pt; }
+    </style>
+</head>
+<body>
+    <header>
+        <p class="eyebrow">Ville de Feytiat · Espace associations</p>
+        <h1>Dossier de demande de subvention</h1>
+        <p class="meta">Dossier n° {{ grant.id }} · Émis le {{ issuedAt|date('d/m/Y à H:i', 'Europe/Paris') }}</p>
+    </header>
+
+    <p class="status">Statut : {{ grant.statut }}</p>
+
+    <section class="grid">
+        <div class="cell">
+            <div class="card">
+                <h2>Projet</h2>
+                <p class="field"><span class="label">Intitulé</span><br>{{ grant.intituleProjet ?: 'Non renseigné' }}</p>
+                <p class="field"><span class="label">Type · exercice</span><br>{{ grant.typeSubvention }} · {{ grant.anneeExercice }}</p>
+                <p class="field"><span class="label">Montant demandé</span><br>{{ grant.montantDemande|number_format(2, ',', ' ') }} €</p>
+                {% if grant.montantAccorde %}
+                    <p class="field"><span class="label">Montant accordé</span><br>{{ grant.montantAccorde|number_format(2, ',', ' ') }} €</p>
+                {% endif %}
+                <p class="field"><span class="label">Période</span><br>
+                    {% if grant.dateDebutProjet or grant.dateFinProjet %}
+                        {{ grant.dateDebutProjet ? grant.dateDebutProjet|date('d/m/Y') : 'Non renseignée' }}
+                        → {{ grant.dateFinProjet ? grant.dateFinProjet|date('d/m/Y') : 'Non renseignée' }}
+                    {% else %}Non renseignée{% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="cell">
+            <div class="card">
+                <h2>Association</h2>
+                <p class="field"><span class="label">Nom</span><br>{{ association.nom ?: 'Non renseigné' }}</p>
+                <p class="field"><span class="label">Représentant</span><br>
+                    {% if contact %}{{ contact.prenom }} {{ contact.nom }}{% else %}Non renseigné{% endif %}
+                </p>
+                <p class="field"><span class="label">E-mail</span><br>{{ contact ? contact.email : 'Non renseigné' }}</p>
+                <p class="field"><span class="label">Téléphone</span><br>{{ contact and contact.telephone ? contact.telephone : 'Non renseigné' }}</p>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Description du projet</h2>
+        <div class="card">
+            <p class="field"><span class="label">Objectifs</span><br><span class="value">{{ grant.description ?: 'Non renseignés' }}</span></p>
+            <p class="field"><span class="label">Public cible</span><br><span class="value">{{ grant.publicCible ?: 'Non renseigné' }}</span></p>
+        </div>
+    </section>
+
+    {% if budgetLines %}
+        <section>
+            <h2>Budget prévisionnel</h2>
+            <table>
+                <thead><tr><th>Type</th><th>Catégorie</th><th>Intitulé</th><th class="amount">Montant</th></tr></thead>
+                <tbody>
+                {% for line in budgetLines %}
+                    <tr>
+                        <td>{{ line.typeLigne == 'depense' ? 'Dépense' : 'Recette' }}</td>
+                        <td>{{ line.categorie }}</td>
+                        <td>{{ line.intitule }}</td>
+                        <td class="amount">{{ line.montant|number_format(2, ',', ' ') }} €</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% endif %}
+
+    {% if grant.observations %}
+        <section>
+            <h2>Observations de la mairie</h2>
+            <div class="card"><p class="value">{{ grant.observations }}</p></div>
+        </section>
+    {% endif %}
+
+    <p class="footer">Document généré automatiquement par la plateforme des associations de la Ville de Feytiat.</p>
+</body>
+</html>

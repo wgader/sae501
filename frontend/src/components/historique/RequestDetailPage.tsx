@@ -5,7 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   cancelAssociationRequest,
   downloadEquipmentReservationPdf,
+  downloadExternalEventDossierPdf,
+  downloadGrantDossierPdf,
   downloadPrivateDocument,
+  downloadRoomReservationDossierPdf,
   getAssociationRequestDetail,
   type AssociationRequestDetail,
 } from '@/lib/api';
@@ -232,6 +235,10 @@ export default function RequestDetailPage() {
     [detail],
   );
 
+  const canDownloadDossierPdf = detail !== null &&
+    (detail.type === 'subvention' || detail.type === 'salle' || detail.type === 'evenement') &&
+    Boolean(detail.rawId);
+
   const handleDownloadPdf = async () => {
     if (!detail?.rawId) return;
 
@@ -244,6 +251,29 @@ export default function RequestDetailPage() {
       setError(requestError instanceof Error
         ? requestError.message
         : 'Impossible de télécharger le bon de réservation.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadDossierPdf = async () => {
+    if (!detail?.rawId) return;
+    const type = detail.type;
+    if (type !== 'subvention' && type !== 'salle' && type !== 'evenement') return;
+
+    setIsDownloadingPdf(true);
+    setError(null);
+    try {
+      if (type === 'subvention') {
+        await downloadGrantDossierPdf(detail.rawId);
+      } else if (type === 'salle') {
+        await downloadRoomReservationDossierPdf(detail.rawId);
+      } else {
+        await downloadExternalEventDossierPdf(detail.rawId);
+      }
+    } catch (requestError) {
+      logger.error('Export PDF de la démarche impossible', requestError);
+      setError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -262,15 +292,29 @@ export default function RequestDetailPage() {
               <h1 className="mt-2 text-4xl font-black tracking-display text-ink">Détail de la demande</h1>
               <p className="mt-2 text-sm text-muted">Retrouvez les informations transmises et suivez le traitement de votre demande.</p>
             </div>
-            {canDownloadPdf && (
-              <Button
-                type="button"
-                size="md"
-                isLoading={isDownloadingPdf}
-                onClick={() => void handleDownloadPdf()}
-              >
-                Télécharger le bon de réservation
-              </Button>
+            {(canDownloadPdf || canDownloadDossierPdf) && (
+              <div className="flex flex-wrap gap-2">
+                {canDownloadDossierPdf && (
+                  <Button
+                    type="button"
+                    size="md"
+                    isLoading={isDownloadingPdf}
+                    onClick={() => void handleDownloadDossierPdf()}
+                  >
+                    Exporter en PDF
+                  </Button>
+                )}
+                {canDownloadPdf && (
+                  <Button
+                    type="button"
+                    size="md"
+                    isLoading={isDownloadingPdf}
+                    onClick={() => void handleDownloadPdf()}
+                  >
+                    Télécharger le bon de réservation
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </header>

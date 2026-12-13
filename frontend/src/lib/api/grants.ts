@@ -1,4 +1,4 @@
-import { accountRequest, request } from './client';
+import { accountRequest, downloadPrivateDocument, request } from './client';
 import type {
   AdminGrantDecision,
   AdminGrantDetail,
@@ -17,6 +17,11 @@ export function getSubmittedGrants(): Promise<SubmittedGrant[]> {
     {},
     'Impossible de récupérer vos demandes transmises.',
   );
+}
+
+/** Télécharge le dossier PDF d'une demande déjà transmise. */
+export function downloadGrantDossierPdf(id: number): Promise<void> {
+  return downloadPrivateDocument(`/api/grants/${id}/pdf`, `dossier-subvention-${id}.pdf`);
 }
 
 export function submitGrant(id: number): Promise<SubmittedGrant> {

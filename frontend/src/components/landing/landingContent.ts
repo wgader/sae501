@@ -112,3 +112,28 @@ export const LANDING_TEAM: ReadonlyArray<TeamMember> = [
   { name: 'Vivien Pain', roles: ['Développeur front-end'], photo: '/assets/equipe/vivien-pain.webp', tone: 'equipment' },
   { name: 'Wahel Gader', roles: ['Développeur back-end', 'DevOps'], photo: '/assets/equipe/wahel-gader.webp', tone: 'events' },
 ];
+
+export interface LandingStudentGroup {
+  title: string;
+  names: ReadonlyArray<string>;
+}
+
+export const LANDING_STUDENT_GROUPS: ReadonlyArray<LandingStudentGroup> = [
+  {
+    title: '',
+    names: [
+      'Céléna Hujol-Ca',
+      'Addem Zbalah',
+      'Jean Paugnat-Ca',
+      'Ethan Lochis',
+      'Alina Mishcherikova',
+      'Huzeyfe Cakir',
+      'Malo Reich',
+      'Anna Viroulaud',
+    ],
+  },
+  {
+    title: 'Étudiant·e en Master Manager de la Stratégie Marketing',
+    names: [],
+  },
+];
