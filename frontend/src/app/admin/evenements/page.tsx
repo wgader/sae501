@@ -10,11 +10,13 @@ import EventList from '@/components/admin/events/EventList';
 import Notice from '@/components/ui/Notice';
 import {
   downloadExternalEventFile,
+  downloadExternalEventDossierPdf,
   getExternalEvent,
   getExternalEvents,
   type ExternalEvent,
   type ExternalEventFile,
 } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 export default function AdminEvenementsPage() {
   return (
@@ -38,6 +40,7 @@ function AdminEvenementsContent() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +110,20 @@ function AdminEvenementsContent() {
     }
   }
 
+  async function handleExportPdf() {
+    if (!selectedEvent) return;
+    setIsExportingPdf(true);
+    setDetailError(null);
+    try {
+      await downloadExternalEventDossierPdf(selectedEvent.id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la déclaration impossible', requestError);
+      setDetailError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   return (
     <section className="mx-auto max-w-328 space-y-8">
       <AdminPageHeader
@@ -126,8 +143,10 @@ function AdminEvenementsContent() {
           isLoading={isDetailLoading}
           detailError={detailError}
           downloadingFileId={downloadingFileId}
+          isExportingPdf={isExportingPdf}
           onClose={() => setSelectedEvent(null)}
           onDownload={handleDownload}
+          onExportPdf={() => void handleExportPdf()}
         />
       )}
     </section>

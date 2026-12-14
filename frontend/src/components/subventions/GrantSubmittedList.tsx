@@ -1,7 +1,12 @@
+'use client';
+
+import { useState } from 'react';
 import GrantStatusBadge from '@/components/subventions/GrantStatusBadge';
+import Button from '@/components/ui/Button';
 import { IconSubvention } from '@/components/ui/icons';
-import type { SubmittedGrant } from '@/lib/api';
+import { downloadGrantDossierPdf, type SubmittedGrant } from '@/lib/api';
 import { formatGrantAmount, formatGrantDate } from '@/lib/grantApplication';
+import { logger } from '@/lib/logger';
 
 interface GrantSubmittedListProps {
   grants: SubmittedGrant[];
@@ -9,12 +14,30 @@ interface GrantSubmittedListProps {
 
 /** Dossiers transmis : ils ne sont plus modifiables et suivent la décision de la mairie. */
 export default function GrantSubmittedList({ grants }: GrantSubmittedListProps) {
+  const [exportingId, setExportingId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function exportPdf(id: number) {
+    setExportingId(id);
+    setError(null);
+    try {
+      await downloadGrantDossierPdf(id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la demande de subvention impossible', requestError);
+      setError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setExportingId(null);
+    }
+  }
+
   return (
     <section aria-labelledby="grant-submitted-heading" className="mt-6 rounded-card border border-line bg-white p-6 shadow-xs sm:p-10">
       <header className="border-b border-line pb-5">
         <h2 id="grant-submitted-heading" className="text-2xl font-black tracking-tight text-ink">Demandes transmises</h2>
         <p className="mt-1 text-xs text-muted">Vous recevez un e-mail dès que la mairie rend sa décision.</p>
       </header>
+
+      {error && <p role="alert" className="mt-4 rounded-soft bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">{error}</p>}
 
       {grants.length > 0 ? (
         <ul className="mt-6 space-y-3">
@@ -33,7 +56,17 @@ export default function GrantSubmittedList({ grants }: GrantSubmittedListProps) 
                       {sentOn && ` · ${grant.statut === 'Validée' || grant.statut === 'Refusée' ? 'décision le' : 'transmise le'} ${sentOn}`}
                     </span>
                   </span>
-                  <GrantStatusBadge status={grant.statut} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <GrantStatusBadge status={grant.statut} />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={exportingId === grant.id}
+                      onClick={() => void exportPdf(grant.id)}
+                    >
+                      Exporter en PDF
+                    </Button>
+                  </div>
                 </div>
                 {grant.statut === 'Validée' && grant.montantAccorde && (
                   <p className="mt-4 rounded-soft bg-primary-soft px-4 py-3 text-sm font-bold text-primary">

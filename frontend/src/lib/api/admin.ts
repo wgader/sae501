@@ -1,4 +1,4 @@
-import { request } from './client';
+import { downloadPrivateDocument, request } from './client';
 import type {
   AdminAgent,
   AdminAgentsResponse,
@@ -74,5 +74,45 @@ export function requestAdminAssociationDocuments(
       method: 'POST',
       body: JSON.stringify({ type, missingFiles, message }),
     },
+  );
+}
+
+
+export type AdminExportModule =
+  | 'bookings'
+  | 'material_reservations'
+  | 'grant_requests'
+  | 'external_events';
+
+export type AdminExportFormat = 'csv' | 'pdf';
+
+export interface AdminExportOptions {
+  modules: AdminExportModule[];
+  from?: string;
+  to?: string;
+  status?: string;
+  format: AdminExportFormat;
+}
+
+/** Télécharge l'export global des demandes de la plateforme (CSV/Excel ou PDF). */
+export function downloadAdminExport({
+  modules,
+  from,
+  to,
+  status,
+  format,
+}: AdminExportOptions): Promise<void> {
+  const params = new URLSearchParams({ format });
+  if (modules.length > 0) params.set('modules', modules.join(','));
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  if (status) params.set('status', status);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const extension = format === 'pdf' ? 'pdf' : 'csv';
+
+  return downloadPrivateDocument(
+    `/api/admin/exports?${params.toString()}`,
+    `export-demandes-mairie-${today}.${extension}`,
   );
 }

@@ -50,6 +50,9 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
               {link.label}
             </a>
           ))}
+          <LandingLink href="/contact" size="sm" className="h-11 rounded-pill bg-accent px-5 text-ink shadow-card hover:bg-accent/80">
+            Contact
+          </LandingLink>
         </nav>
 
         <div className="hidden items-center gap-1 sm:flex">
@@ -68,6 +71,7 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
               <LandingLink href="/inscription" size="sm" className="h-11 rounded-pill px-5">Créer un compte</LandingLink>
             </>
           )}
+          
         </div>
 
         <button
@@ -105,6 +109,9 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
                 </a>
               ))}
             </nav>
+            <LandingLink href="/contact" size="sm" onClick={closeMenu} className="mt-2 h-11 rounded-pill bg-accent text-ink shadow-card hover:bg-accent/80">
+              Contact
+            </LandingLink>
             <div className="mt-2 grid gap-2 border-t border-line pt-3">
               {isConnected ? (
                 <>

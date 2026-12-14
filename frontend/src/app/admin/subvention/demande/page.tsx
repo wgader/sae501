@@ -11,9 +11,11 @@ import GrantProjectCard from '@/components/admin/grant/GrantProjectCard';
 import GrantStatusBadge from '@/components/subventions/GrantStatusBadge';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
 import Notice from '@/components/ui/Notice';
+import Button from '@/components/ui/Button';
 import { IconArrowLeft } from '@/components/ui/icons';
-import { decideAdminGrant, getAdminGrant, type AdminGrantDetail } from '@/lib/api';
+import { decideAdminGrant, downloadGrantDossierPdf, getAdminGrant, type AdminGrantDetail } from '@/lib/api';
 import { grantStatusBadge } from '@/lib/grantApplication';
+import { logger } from '@/lib/logger';
 
 type Decision = 'Validée' | 'Refusée';
 
@@ -29,6 +31,7 @@ function AdminGrantDetailPageContent() {
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
   const [pendingDecision, setPendingDecision] = useState<Decision | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +79,20 @@ function AdminGrantDetailPageContent() {
     }
   }
 
+  async function exportPdf() {
+    if (!grant) return;
+    setIsExportingPdf(true);
+    setError('');
+    try {
+      await downloadGrantDossierPdf(grant.id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la demande de subvention impossible', requestError);
+      setError(errorMessage(requestError, 'Impossible d’exporter le dossier en PDF.'));
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   return (
     <AdminLayout>
       <section className="mx-auto max-w-328 space-y-8">
@@ -95,11 +112,16 @@ function AdminGrantDetailPageContent() {
           <article className="space-y-8">
             <header className="border-b border-line pb-6">
               <p className="text-label font-bold uppercase tracking-kicker text-primary">Demande de subvention</p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-black uppercase tracking-wider text-ink sm:text-3xl">
                   {grant.association.nom || 'Association non renseignée'}
                 </h1>
-                <GrantStatusBadge status={grant.statut} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <GrantStatusBadge status={grant.statut} />
+                  <Button variant="secondary" size="sm" isLoading={isExportingPdf} onClick={() => void exportPdf()}>
+                    Exporter en PDF
+                  </Button>
+                </div>
               </div>
             </header>
 
