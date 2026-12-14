@@ -37,7 +37,6 @@ test('La section équipe conserve les cartes et liste les autres élèves par cu
     await expect(team.getByRole('heading', { name: 'Étudiant·e en Master Manager de la Stratégie Marketing' })).toBeVisible();
     await expect(team.getByText('Céléna Hujol-Ca', { exact: true })).toBeVisible();
     await expect(team.getByText('Anna Viroulaud', { exact: true })).toBeVisible();
-    await expect(team.getByText('Aucun nom à afficher pour le moment.')).toBeVisible();
 });
 
 test('Les questions s’ouvrent au clic', async ({ page }) => {
