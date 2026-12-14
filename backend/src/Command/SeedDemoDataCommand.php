@@ -179,10 +179,11 @@ final class SeedDemoDataCommand extends Command
             ['Toutou’s Club 87', 'Sylvie', 'Mousnier', '0648826380'],
             ['Mobilité, sécurité, tranquillité à l’Est de Limoges', 'Valérie', 'Le Gallou', null],
         ];
+        /** @var array<string, array{name: string, contacts: list<array{firstName: string, lastName: string, phone: ?string}>}> $result */
         $result = [];
         foreach ($rows as $row) {
             $name = $row[0];
-            $result[$name]['name'] = $name;
+            $result[$name] ??= ['name' => $name, 'contacts' => []];
             $result[$name]['contacts'][] = [
                 'firstName' => $row[1] ?: 'Contact',
                 'lastName' => $row[2],
