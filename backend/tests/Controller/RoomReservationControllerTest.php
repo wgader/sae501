@@ -483,7 +483,8 @@ final class RoomReservationControllerTest extends WebTestCase
     {
         [$user] = $this->createAssociationAndUser('Club Week-end');
         $salle = $this->createSalle('Salle');
-        $first = new \DateTimeImmutable('2026-12-07');
+        // Un lundi à venir : le test ne doit pas dépendre de la date du jour.
+        $first = new \DateTimeImmutable('monday next week');
 
         $this->postRange($user, $salle, $first->format('Y-m-d').'T09:00:00', $first->modify('+3 days')->format('Y-m-d').'T18:00:00');
         $this->assertResponseStatusCodeSame(400);
