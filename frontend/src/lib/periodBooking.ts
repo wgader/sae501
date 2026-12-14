@@ -132,12 +132,6 @@ export function normalizePeriodSlot(
   return { startDay, endDay, period };
 }
 
-export function isPeriodSlotComplete(
-  slot: PeriodSlotSelection,
-): slot is { startDay: string; endDay: string; period: BookingPeriod } {
-  return Boolean(slot.startDay && slot.endDay && slot.period);
-}
-
 export function formatBookingPeriod(period: BookingPeriod | null): string {
   return BOOKING_PERIODS.find((option) => option.value === period)?.label ?? 'Période non renseignée';
 }
