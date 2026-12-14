@@ -10,11 +10,13 @@ export const LANDING_ANCHORS = {
 
 export const LANDING_FAQ_LIMIT = 6;
 
+/** Les ancres pointent vers « / » pour fonctionner aussi depuis les autres pages publiques. */
 export const LANDING_NAV: ReadonlyArray<{ href: string; label: string }> = [
-  { href: `#${LANDING_ANCHORS.modules}`, label: 'Modules' },
-  { href: `#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
-  { href: `#${LANDING_ANCHORS.team}`, label: 'Équipe' },
-  { href: `#${LANDING_ANCHORS.faq}`, label: 'Questions' },
+  { href: `/#${LANDING_ANCHORS.modules}`, label: 'Modules' },
+  { href: `/#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
+  { href: `/#${LANDING_ANCHORS.team}`, label: 'Équipe' },
+  { href: `/#${LANDING_ANCHORS.faq}`, label: 'Questions' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 export type ModuleId = 'grants' | 'rooms' | 'equipment' | 'events';
@@ -115,12 +117,14 @@ export const LANDING_TEAM: ReadonlyArray<TeamMember> = [
 
 export interface LandingStudentGroup {
   title: string;
+  /** Vide tant que les noms ne sont pas connus : le groupe s'affiche alors « à venir ». */
   names: ReadonlyArray<string>;
 }
 
+/** Étudiants qui ont contribué au projet, en plus de l'équipe de développement. */
 export const LANDING_STUDENT_GROUPS: ReadonlyArray<LandingStudentGroup> = [
   {
-    title: '',
+    title: 'Étudiant·es en BUT MMI',
     names: [
       'Céléna Hujol-Ca',
       'Addem Zbalah',
@@ -133,7 +137,7 @@ export const LANDING_STUDENT_GROUPS: ReadonlyArray<LandingStudentGroup> = [
     ],
   },
   {
-    title: 'Étudiant·e en Master Manager de la Stratégie Marketing',
+    title: 'Étudiant·es en Master Manager de la Stratégie Marketing',
     names: [],
   },
 ];

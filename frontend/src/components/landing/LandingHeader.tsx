@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { IconClose } from '@/components/ui/icons';
@@ -18,6 +19,9 @@ interface LandingHeaderProps {
 export default function LandingHeader({ isConnected = false, onLogout }: LandingHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
+  // Seule la page affichée est mise en avant (Contact sur /contact) ; les ancres de l'accueil restent neutres.
+  const isCurrent = (href: string) => !href.includes('#') && pathname === href;
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 12);
@@ -40,19 +44,20 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
           <Image src="/assets/logo-feytiat.svg" alt="" width={160} height={33} priority className="h-7 w-auto" />
         </Link>
 
-        <nav aria-label="Sections de la page" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Sections de la page" className="hidden items-center gap-1 lg:flex">
           {LANDING_NAV.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="rounded-pill px-4 py-2 text-body-sm font-bold text-ink/70 transition-colors hover:bg-paper hover:text-ink"
+              aria-current={isCurrent(link.href) ? 'page' : undefined}
+              className={cn(
+                'rounded-pill px-4 py-2 text-body-sm font-bold transition-colors hover:bg-paper hover:text-ink',
+                isCurrent(link.href) ? 'bg-primary-soft text-primary' : 'text-ink/70',
+              )}
             >
               {link.label}
             </a>
           ))}
-          <LandingLink href="/contact" size="sm" className="h-11 rounded-pill bg-accent px-5 text-ink shadow-card hover:bg-accent/80">
-            Contact
-          </LandingLink>
         </nav>
 
         <div className="hidden items-center gap-1 sm:flex">
@@ -71,7 +76,6 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
               <LandingLink href="/inscription" size="sm" className="h-11 rounded-pill px-5">Créer un compte</LandingLink>
             </>
           )}
-          
         </div>
 
         <button
@@ -80,7 +84,7 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
           aria-expanded={menuOpen}
           aria-controls="landing-mobile-menu"
           aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-          className="flex size-11 items-center justify-center rounded-pill text-ink transition-colors hover:bg-paper sm:hidden"
+          className="flex size-11 items-center justify-center rounded-pill text-ink transition-colors hover:bg-paper lg:hidden"
         >
           {menuOpen ? (
             <IconClose className="size-5" />
@@ -100,19 +104,22 @@ export default function LandingHeader({ isConnected = false, onLogout }: Landing
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="mx-auto mt-2 max-w-6xl rounded-card border border-line bg-white p-3 shadow-panel sm:hidden"
+            className="mx-auto mt-2 max-w-6xl rounded-card border border-line bg-white p-3 shadow-panel lg:hidden"
           >
             <nav aria-label="Menu mobile" className="flex flex-col">
               {LANDING_NAV.map((link) => (
-                <a key={link.href} href={link.href} onClick={closeMenu} className="rounded-soft px-4 py-3.5 text-body-lg font-bold text-ink hover:bg-paper">
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={closeMenu}
+                  aria-current={isCurrent(link.href) ? 'page' : undefined}
+                  className={cn('rounded-soft px-4 py-3.5 text-body-lg font-bold text-ink hover:bg-paper', isCurrent(link.href) && 'bg-primary-soft text-primary')}
+                >
                   {link.label}
                 </a>
               ))}
             </nav>
-            <LandingLink href="/contact" size="sm" onClick={closeMenu} className="mt-2 h-11 rounded-pill bg-accent text-ink shadow-card hover:bg-accent/80">
-              Contact
-            </LandingLink>
-            <div className="mt-2 grid gap-2 border-t border-line pt-3">
+            <div className="mt-2 grid gap-2 border-t border-line pt-3 sm:hidden">
               {isConnected ? (
                 <>
                   <LandingLink href="/" onClick={closeMenu} className="rounded-pill">Mon espace</LandingLink>
