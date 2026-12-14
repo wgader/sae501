@@ -328,7 +328,7 @@ final class AdminExportService
         ], ';');
 
         foreach ($rows as $row) {
-            fputcsv($handle, [
+            fputcsv($handle, array_map(self::neutralizeFormula(...), [
                 $row['module'],
                 $row['id'],
                 $row['association'],
@@ -339,7 +339,7 @@ final class AdminExportService
                 $row['montant'],
                 $row['statut'],
                 $row['createdAt'],
-            ], ';');
+            ]), ';');
         }
 
         rewind($handle);
@@ -347,6 +347,16 @@ final class AdminExportService
         fclose($handle);
 
         return false !== $content ? $content : '';
+    }
+
+    /**
+     * Les noms et objets sont saisis par les associations : une cellule qui commence par =, +, -, @,
+     * une tabulation ou un retour chariot serait exécutée comme une formule à l'ouverture dans Excel
+     * (injection CSV). L'apostrophe initiale la fait lire comme du texte.
+     */
+    private static function neutralizeFormula(string $value): string
+    {
+        return '' !== $value && str_contains("=+-@\t\r", $value[0]) ? "'".$value : $value;
     }
 
     /**
