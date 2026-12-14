@@ -68,6 +68,12 @@ class Association
     #[Assert\Choice(choices: self::CATEGORIES, message: 'Choisissez une catégorie de la liste.')]
     private ?string $categorie = null;
 
+    #[ORM\Column(length: 11, nullable: true)]
+    private ?string $bic = null;
+
+    #[ORM\Column(length: 34, nullable: true)]
+    private ?string $iban = null;
+
     /** Photo de profil de l’association (chemin public sous /uploads/associations/). */
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $logoUrl = null;
@@ -162,6 +168,30 @@ class Association
     public function setCategorie(?string $categorie): static
     {
         $this->categorie = $categorie;
+
+        return $this;
+    }
+
+    public function getBic(): ?string
+    {
+        return $this->bic;
+    }
+
+    public function setBic(?string $bic): static
+    {
+        $this->bic = $bic;
+
+        return $this;
+    }
+
+    public function getIban(): ?string
+    {
+        return $this->iban;
+    }
+
+    public function setIban(?string $iban): static
+    {
+        $this->iban = $iban;
 
         return $this;
     }

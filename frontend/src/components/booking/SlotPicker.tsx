@@ -101,7 +101,7 @@ export default function SlotPicker({
 
       <fieldset className="space-y-3 border-t border-line pt-4">
         <legend className="text-label font-bold uppercase tracking-label text-muted">
-          Période {slot.startDay ? `· ${formatShortDay(slot.startDay)}` : ''}
+          Période facultative {slot.startDay ? `· ${formatShortDay(slot.startDay)}` : ''}
         </legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {BOOKING_PERIODS.map(({ value, label }) => (
@@ -110,13 +110,14 @@ export default function SlotPicker({
               type="button"
               disabled={!availablePeriods.includes(value)}
               aria-pressed={slot.period === value}
-              onClick={() => onChange({ ...slot, period: value })}
+              onClick={() => onChange({ ...slot, period: slot.period === value ? null : value })}
               className={periodVariants({ selected: slot.period === value })}
             >
               {label}
             </button>
           ))}
         </div>
+        <p className="text-meta text-muted">Le choix de la période est facultatif.</p>
         {slot.period && (
           <p className="text-meta text-muted">
             Période sélectionnée : {formatBookingPeriod(slot.period)}

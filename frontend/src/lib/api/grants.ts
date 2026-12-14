@@ -24,10 +24,13 @@ export function downloadGrantDossierPdf(id: number): Promise<void> {
   return downloadPrivateDocument(`/api/grants/${id}/pdf`, `dossier-subvention-${id}.pdf`);
 }
 
-export function submitGrant(id: number): Promise<SubmittedGrant> {
+export function submitGrant(id: number, saveBankDetailsToProfile = false): Promise<SubmittedGrant> {
   return accountRequest<SubmittedGrant>(
     `/api/grants/${id}/submit`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      body: JSON.stringify({ saveBankDetailsToProfile }),
+    },
     'Impossible de transmettre le dossier à la mairie.',
   );
 }

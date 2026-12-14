@@ -17,6 +17,7 @@ final class SubventionDraftService
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly DemandeSubventionRepository $subventionRepository,
+        private readonly BankDetailsValidator $bankDetailsValidator,
     ) {
     }
 
@@ -59,19 +60,19 @@ final class SubventionDraftService
         $bic = $this->optionalString($payload, 'bic', $draft?->getBic());
         $iban = $this->optionalString($payload, 'iban', $draft?->getIban());
         if (array_key_exists('bic', $payload)) {
-            $bic = is_string($payload['bic']) ? strtoupper(preg_replace('/\s+/', '', $payload['bic'])) : '';
+            $bic = is_string($payload['bic']) ? $this->bankDetailsValidator->normalize($payload['bic']) : '';
             // Un brouillon peut être enregistré avant d'avoir saisi les coordonnées bancaires.
             if ('' === $bic) {
                 $bic = null;
-            } elseif (!preg_match('/^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/', $bic)) {
+            } elseif (!$this->bankDetailsValidator->isValidBic($bic)) {
                 throw new \InvalidArgumentException('Le BIC doit contenir 8 ou 11 caractères au format bancaire.');
             }
         }
         if (array_key_exists('iban', $payload)) {
-            $iban = is_string($payload['iban']) ? strtoupper(preg_replace('/\s+/', '', $payload['iban'])) : '';
+            $iban = is_string($payload['iban']) ? $this->bankDetailsValidator->normalize($payload['iban']) : '';
             if ('' === $iban) {
                 $iban = null;
-            } elseif (!$this->isValidIban($iban)) {
+            } elseif (!$this->bankDetailsValidator->isValidIban($iban)) {
                 throw new \InvalidArgumentException('L’IBAN est incomplet ou invalide.');
             }
         }
@@ -122,7 +123,7 @@ final class SubventionDraftService
     /**
      * Transmet le dossier à la mairie : il passe « En attente » et n'est plus modifiable.
      */
-    public function submit(DemandeSubvention $draft, int $documentCount): void
+    public function submit(DemandeSubvention $draft, int $documentCount, bool $saveBankDetailsToProfile = false): void
     {
         $this->assertSubmittable($draft);
         if (null === $draft->getBic() || null === $draft->getIban()) {
@@ -130,6 +131,17 @@ final class SubventionDraftService
         }
         if ($documentCount < 1) {
             throw new \InvalidArgumentException('Ajoutez au moins une pièce justificative avant de transmettre le dossier.');
+        }
+
+        if ($saveBankDetailsToProfile) {
+            $association = $draft->getAssociation();
+            if (null === $association) {
+                throw new \LogicException('La demande de subvention doit être rattachée à une association.');
+            }
+
+            $association
+                ->setBic($draft->getBic())
+                ->setIban($draft->getIban());
         }
 
         $draft
@@ -385,26 +397,6 @@ final class SubventionDraftService
         }
 
         return $lines;
-    }
-
-    private function isValidIban(string $iban): bool
-    {
-        if (!preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/', $iban) || strlen($iban) < 15 || strlen($iban) > 34) {
-            return false;
-        }
-
-        $rearranged = substr($iban, 4).substr($iban, 0, 4);
-        $numeric = preg_replace_callback('/[A-Z]/', static fn (array $matches): string => (string) (ord($matches[0]) - 55), $rearranged);
-        if (!is_string($numeric)) {
-            return false;
-        }
-
-        $remainder = 0;
-        foreach (str_split($numeric) as $digit) {
-            $remainder = (($remainder * 10) + (int) $digit) % 97;
-        }
-
-        return 1 === $remainder;
     }
 
     private static function normalizeMoney(string $value): string
