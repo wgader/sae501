@@ -6,16 +6,20 @@ import AdminRequestAssociationCard from '@/components/admin/request/AdminRequest
 import AdminReservationDecisionCard from '@/components/admin/request/AdminReservationDecisionCard';
 import CampaignRequestStatusBadge from '@/components/admin/campaign/CampaignRequestStatusBadge';
 import RefuseRequestDialog from '@/components/admin/campaign/RefuseRequestDialog';
+import Button from '@/components/ui/Button';
 import RoomRequestDetailsCard from '@/components/admin/salle/RoomRequestDetailsCard';
 import { useQueryId } from '@/hooks/useQueryParam';
+import { downloadRoomReservationDossierPdf } from '@/lib/api';
 import { acceptRoomRequest, cancelRoomRequest, getRoomRequest, refuseRoomRequest } from '@/lib/api/campaigns';
 import type { CampaignRequest } from '@/lib/api/types';
+import { logger } from '@/lib/logger';
 
 function RoomRequestDetailContent() {
   const id = useQueryId();
   const [request, setRequest] = useState<CampaignRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [message, setMessage] = useState('');
@@ -83,6 +87,20 @@ function RoomRequestDetailContent() {
     }
   }
 
+  async function exportPdf() {
+    if (!request) return;
+    try {
+      setIsExportingPdf(true);
+      setError('');
+      await downloadRoomReservationDossierPdf(request.id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la demande de salle impossible', requestError);
+      setError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   const canRefuse = request?.status === 'pending';
   const canCancel = request?.status === 'accepted';
 
@@ -104,6 +122,11 @@ function RoomRequestDetailContent() {
             <div className="space-y-6 lg:col-span-8">
               <AdminRequestAssociationCard association={request.association} />
               <RoomRequestDetailsCard request={request} />
+              <div className="flex justify-end">
+                <Button variant="secondary" isLoading={isExportingPdf} onClick={() => void exportPdf()}>
+                  Exporter en PDF
+                </Button>
+              </div>
             </div>
             <AdminReservationDecisionCard
               isPending={request.status === 'pending'}

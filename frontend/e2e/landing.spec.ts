@@ -9,6 +9,7 @@ test('La page d’accueil s’adresse aux associations', async ({ page }) => {
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Les démarches de votre asso, au même endroit.');
     await expect(page.getByText('Réservé aux associations de Feytiat.')).toBeVisible();
+    await expect(page.locator('header').getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute('href', '/contact');
 
     const hero = page.locator('section', { has: page.locator('#hero-title') });
     await expect(hero.getByRole('link', { name: 'Créer le compte de mon asso' })).toHaveAttribute('href', '/inscription');
@@ -26,6 +27,18 @@ test('Les onglets présentent chaque module', async ({ page }) => {
     await expect(page.getByRole('tabpanel').getByRole('heading', { name: 'Réservez une salle' })).toBeVisible();
 });
 
+test('La section équipe conserve les cartes et liste les autres élèves par cursus', async ({ page }) => {
+    await page.goto('/');
+    const team = page.locator('#equipe');
+
+    await expect(team.locator('article')).toHaveCount(4);
+    await expect(team.locator('img')).toHaveCount(4);
+    await expect(team.getByRole('heading', { name: 'Étudiant·e en BUT MMI' })).toBeVisible();
+    await expect(team.getByRole('heading', { name: 'Étudiant·e en Master Manager de la Stratégie Marketing' })).toBeVisible();
+    await expect(team.getByText('Céléna Hujol-Ca', { exact: true })).toBeVisible();
+    await expect(team.getByText('Anna Viroulaud', { exact: true })).toBeVisible();
+});
+
 test('Les questions s’ouvrent au clic', async ({ page }) => {
     await page.goto('/');
     const answer = page.getByText('Dès que la mairie a vérifié l’inscription.', { exact: false });
@@ -41,6 +54,7 @@ test('Le menu mobile mène aux sections et à l’inscription', async ({ page })
 
     await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
     const menu = page.locator('#landing-mobile-menu');
+    await expect(menu.getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute('href', '/contact');
     await expect(menu.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription');
     await menu.getByRole('link', { name: 'Questions' }).click();
     await expect(page.locator('#landing-mobile-menu')).toHaveCount(0);

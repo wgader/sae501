@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import { IconClock, IconLocation, IconMembres } from '@/components/ui/icons';
 import CampaignRequestStatusBadge from '@/components/admin/campaign/CampaignRequestStatusBadge';
-import { cancelAssociationRequest } from '@/lib/api';
+import { cancelAssociationRequest, downloadRoomReservationDossierPdf } from '@/lib/api';
 import { formatDayLabel, formatSlotTime, slotDate } from '@/lib/campaignDates';
 import type { CampaignRequest } from '@/lib/api/types';
 import { logger } from '@/lib/logger';
@@ -22,6 +22,8 @@ export default function MyCampaignRequests({ requests, editable, onChanged }: My
   const [cancelling, setCancelling] = useState<CampaignRequest | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [exportingId, setExportingId] = useState<number | null>(null);
 
   const confirmCancel = async () => {
     if (!cancelling) return;
@@ -39,6 +41,19 @@ export default function MyCampaignRequests({ requests, editable, onChanged }: My
     }
   };
 
+  async function exportPdf(id: number) {
+    setExportingId(id);
+    setPdfError(null);
+    try {
+      await downloadRoomReservationDossierPdf(id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la demande de salle impossible', requestError);
+      setPdfError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setExportingId(null);
+    }
+  }
+
   if (requests.length === 0) {
     return (
       <p className="rounded-card border border-dashed border-line px-6 py-10 text-center text-body-sm text-muted">
@@ -49,6 +64,7 @@ export default function MyCampaignRequests({ requests, editable, onChanged }: My
 
   return (
     <>
+      {pdfError && <p role="alert" className="rounded-soft bg-danger/10 px-4 py-3 text-body-sm font-semibold text-danger">{pdfError}</p>}
       <ul className="grid gap-4 lg:grid-cols-2">
         {requests.map((request) => {
           const day = slotDate(request.dateDebut);
@@ -92,13 +108,21 @@ export default function MyCampaignRequests({ requests, editable, onChanged }: My
                   </p>
                 )}
 
-                {canCancel && (
-                  <footer className="mt-auto flex justify-end border-t border-line pt-4">
+                <footer className="mt-auto flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={exportingId === request.id}
+                    onClick={() => void exportPdf(request.id)}
+                  >
+                    Exporter en PDF
+                  </Button>
+                  {canCancel && (
                     <Button variant="ghost" size="sm" onClick={() => setCancelling(request)}>
                       Annuler ma demande
                     </Button>
-                  </footer>
-                )}
+                  )}
+                </footer>
               </article>
             </li>
           );

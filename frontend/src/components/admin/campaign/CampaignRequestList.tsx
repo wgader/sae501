@@ -12,6 +12,8 @@ interface CampaignRequestListProps {
   onReschedule?: (request: CampaignRequest) => void;
   onRefuse: (request: CampaignRequest) => void;
   onCancel: (request: CampaignRequest) => void;
+  onExportPdf?: (request: CampaignRequest) => void;
+  exportingPdfId?: number | null;
   onNotifyConflict?: (request: CampaignRequest) => void;
 }
 
@@ -43,6 +45,8 @@ export default function CampaignRequestList({
   onReschedule,
   onRefuse,
   onCancel,
+  onExportPdf,
+  exportingPdfId,
   onNotifyConflict,
 }: CampaignRequestListProps) {
   const associationNames = new Map(allRequests.map((request) => [request.id, request.association.nom ?? '']));
@@ -65,6 +69,8 @@ export default function CampaignRequestList({
                   onReschedule={onReschedule}
                   onRefuse={onRefuse}
                   onCancel={onCancel}
+                  onExportPdf={onExportPdf}
+                  isExportingPdf={exportingPdfId === request.id}
                   onNotifyConflict={onNotifyConflict}
                 />
               </li>
