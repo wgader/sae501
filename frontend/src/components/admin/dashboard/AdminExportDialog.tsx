@@ -100,7 +100,7 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
       open={open}
       onClose={close}
       title="Exporter les données"
-      subtitle="Téléchargez les demandes reçues sur la plateforme selon vos filtres."
+      description="Téléchargez les demandes reçues sur la plateforme selon vos filtres."
       size="lg"
       footer={
         <>
