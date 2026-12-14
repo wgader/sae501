@@ -33,10 +33,12 @@ test('La section équipe conserve les cartes et liste les autres élèves par cu
 
     await expect(team.locator('article')).toHaveCount(4);
     await expect(team.locator('img')).toHaveCount(4);
-    await expect(team.getByRole('heading', { name: 'Étudiant·e en BUT MMI' })).toBeVisible();
-    await expect(team.getByRole('heading', { name: 'Étudiant·e en Master Manager de la Stratégie Marketing' })).toBeVisible();
+    await expect(team.getByRole('heading', { name: 'Ils ont contribué au projet' })).toBeVisible();
+    await expect(team.getByRole('heading', { name: 'Étudiant·es en BUT MMI' })).toBeVisible();
+    await expect(team.getByRole('heading', { name: 'Étudiant·es en Master Manager de la Stratégie Marketing' })).toBeVisible();
     await expect(team.getByText('Céléna Hujol-Ca', { exact: true })).toBeVisible();
     await expect(team.getByText('Anna Viroulaud', { exact: true })).toBeVisible();
+    await expect(team.getByText('Les noms des étudiant·es seront ajoutés prochainement.')).toBeVisible();
 });
 
 test('Les questions s’ouvrent au clic', async ({ page }) => {
@@ -63,4 +65,13 @@ test('Le menu mobile mène aux sections et à l’inscription', async ({ page })
 test('Le site a un favicon', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', /icon/);
+});
+
+test('La page contact garde la navigation du site', async ({ page }) => {
+    await page.goto('/contact');
+    const nav = page.locator('header').getByRole('navigation', { name: 'Sections de la page' });
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Écrivez-nous.');
+    await expect(nav.getByRole('link', { name: 'Modules' })).toHaveAttribute('href', '/#modules');
+    await expect(nav.getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute('aria-current', 'page');
 });
