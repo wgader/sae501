@@ -40,7 +40,10 @@ async function fillFirstWish(page: Page, activity: string, attendance: string) {
     await wishCard.getByRole('button', { name: '00', exact: true }).click();
     await wishCard.getByLabel('Effectif prévu').fill(attendance);
     await wishCard.getByLabel('Activité').fill(activity);
-    await wishCard.getByRole('button', { name: 'Choisir cette salle' }).click();
+    const timeDetails = wishCard.getByRole('complementary', { name: 'Informations du créneau' });
+    const roomSelect = timeDetails.getByLabel('Salle souhaitée');
+    await expect(roomSelect.locator('option')).toHaveCount(2);
+    await roomSelect.selectOption('3');
     return wishCard;
 }
 

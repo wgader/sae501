@@ -6,7 +6,6 @@ import { IconChevronRight, IconTrash } from '@/components/ui/icons';
 import type { PublicRoom, RoomBookingRules } from '@/lib/api';
 import BookingCalendar from '@/components/booking/BookingCalendar';
 import TimeOptionsPanel from '@/components/booking/TimeOptionsPanel';
-import RoomCatalogCard from '@/components/rooms/RoomCatalogCard';
 import {
   EMPTY_SLOT,
   formatShortDay,
@@ -54,6 +53,7 @@ export default function WishLineEditor({
   onRemove,
 }: WishLineEditorProps) {
   const baseId = useId();
+  const roomSelectId = `${baseId}-room`;
   const [clock] = useState(readBookingClock);
   const [rawSlot, setRawSlot] = useState<SlotSelection>({
     startDay: wish.startDate || periodStart,
@@ -147,6 +147,37 @@ export default function WishLineEditor({
             />
           </div>
           <aside aria-label="Informations du créneau" className="space-y-5 lg:col-span-5">
+            <section aria-labelledby={`${baseId}-room-title`}>
+              <h3 id={`${baseId}-room-title`} className="text-lg font-black text-ink">
+                Choisissez une salle
+              </h3>
+              <div>
+                <label htmlFor={roomSelectId} className={fieldLabelVariants()}>
+                  Salle souhaitée
+                </label>
+                <select
+                  id={roomSelectId}
+                  required
+                  value={wish.salleId}
+                  aria-invalid={Boolean(errors.salleId)}
+                  aria-describedby={errors.salleId ? `${roomSelectId}-error` : undefined}
+                  onChange={(event) => onChange('salleId', event.target.value)}
+                  className={fieldControlVariants({ invalid: Boolean(errors.salleId) })}
+                >
+                  <option value="">Choisir une salle</option>
+                  {rooms.map((room) => (
+                    <option key={room.id} value={String(room.id)}>
+                      {room.nom} — {room.capaciteMax} personnes
+                    </option>
+                  ))}
+                </select>
+                {errors.salleId && (
+                  <p id={`${roomSelectId}-error`} role="alert" className={fieldHintVariants({ tone: 'danger' })}>
+                    {errors.salleId}
+                  </p>
+                )}
+              </div>
+            </section>
             <fieldset>
               <legend className={fieldLabelVariants()}>Récurrence</legend>
               <div className="mt-2 flex flex-wrap gap-5">
@@ -217,22 +248,6 @@ export default function WishLineEditor({
           </aside>
         </section>
       )}
-      <section aria-labelledby={`${baseId}-room-title`} className="space-y-4">
-        <h3 id={`${baseId}-room-title`} className="text-lg font-black text-ink">Choisissez une salle</h3>
-        {errors.salleId && <p role="alert" className={fieldHintVariants({ tone: 'danger' })}>{errors.salleId}</p>}
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.map((room) => (
-            <li key={room.id}>
-              <RoomCatalogCard
-                room={room}
-                isAvailable
-                selected={wish.salleId === String(room.id)}
-                onReserve={(selected) => onChange('salleId', String(selected.id))}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
     </fieldset>
   );
 }
