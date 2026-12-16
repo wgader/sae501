@@ -77,8 +77,8 @@ class CampaignWish
     #[ORM\Column(length: 20)]
     private string $audience;
 
-    #[ORM\Column]
-    private int $expectedAttendance;
+    #[ORM\Column(nullable: true)]
+    private ?int $expectedAttendance = null;
 
     #[ORM\Column(length: 20)]
     private string $type = self::TYPE_RECURRENT;
@@ -92,7 +92,7 @@ class CampaignWish
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
-    public function __construct(Salle $salle, int $dayOfWeek, \DateTimeImmutable $startDate, string $startTime, string $endTime, string $frequency, string $activity, string $audience, int $expectedAttendance)
+    public function __construct(Salle $salle, int $dayOfWeek, \DateTimeImmutable $startDate, string $startTime, string $endTime, string $frequency, string $activity, string $audience, ?int $expectedAttendance)
     {
         $this->salle = $salle;
         $this->dayOfWeek = $dayOfWeek;
@@ -162,7 +162,7 @@ class CampaignWish
         return $this->audience;
     }
 
-    public function getExpectedAttendance(): int
+    public function getExpectedAttendance(): ?int
     {
         return $this->expectedAttendance;
     }

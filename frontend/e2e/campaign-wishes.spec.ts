@@ -28,7 +28,7 @@ async function signIn(page: Page, user: object, kind: 'association' | 'admin') {
 }
 
 /** Le premier vœu se règle dans le calendrier de la période réservable (septembre 2027). */
-async function fillFirstWish(page: Page, activity: string, attendance: string) {
+async function fillFirstWish(page: Page, activity: string, attendance?: string) {
     const wishCard = page.getByRole('group', { name: 'Vœu 1' });
     // Mardi 7 septembre 2027 : premier mardi de la période réservable.
     await wishCard.getByRole('button', { name: / 7 septembre 2027, / }).click();
@@ -38,16 +38,17 @@ async function fillFirstWish(page: Page, activity: string, attendance: string) {
     await wishCard.getByRole('button', { name: /^Fin/ }).click();
     await wishCard.getByRole('button', { name: '20h', exact: true }).click();
     await wishCard.getByRole('button', { name: '00', exact: true }).click();
-    await wishCard.getByLabel('Effectif prévu').fill(attendance);
+    if (attendance !== undefined) {
+        await wishCard.getByLabel('Effectif prévu (facultatif)').fill(attendance);
+    }
     await wishCard.getByLabel('Activité').fill(activity);
-    const timeDetails = wishCard.getByRole('complementary', { name: 'Informations du créneau' });
-    const roomSelect = timeDetails.getByLabel('Salle souhaitée');
+    const roomSelect = wishCard.getByLabel('Salle souhaitée');
     await expect(roomSelect.locator('option')).toHaveCount(2);
     await roomSelect.selectOption('3');
     return wishCard;
 }
 
-test.describe('Vœux récurrents de la campagne', () => {
+test.describe('Vœux de campagne', () => {
     test('L’association saisit, vérifie puis transmet ses vœux', async ({ page }) => {
         await signIn(page, association, 'association');
         let posted: unknown = null;
@@ -66,15 +67,23 @@ test.describe('Vœux récurrents de la campagne', () => {
         });
 
         await page.goto('/campagne');
-        await fillFirstWish(page, 'Entraînement de basket U13', '24');
+        const wishCard = await fillFirstWish(page, 'Entraînement de basket U13');
+        const fieldOrder = await wishCard.locator('h3, label').evaluateAll((elements) =>
+            elements.map((element) => element.textContent?.trim() ?? ''),
+        );
+        expect(fieldOrder.indexOf('Salle souhaitée')).toBeLessThan(fieldOrder.indexOf('Date et horaires'));
+        expect(fieldOrder.indexOf('Date et horaires')).toBeLessThan(fieldOrder.indexOf('Activité'));
+        expect(fieldOrder.indexOf('Activité')).toBeLessThan(fieldOrder.indexOf('Effectif prévu (facultatif)'));
+        await expect(wishCard.getByText('Récurrence')).toHaveCount(0);
         await page.getByRole('button', { name: 'Vérifier mes vœux' }).click();
 
         await expect(page.getByRole('heading', { name: 'Vérifiez vos vœux' })).toBeVisible();
         await expect(page.getByRole('cell', { name: 'Gymnase municipal' })).toBeVisible();
+        await expect(page.getByText('Effectif non précisé')).toBeVisible();
         await page.getByRole('button', { name: 'Transmettre mes 1 vœu' }).click();
 
         await expect(page.getByText('Vœux transmis à la mairie')).toBeVisible();
-        expect(posted).toMatchObject({ wishes: [{ salleId: 3, dayOfWeek: 2, startDate: '2027-09-07', startTime: '18:00', endTime: '20:00', expectedAttendance: 24 }] });
+        expect(posted).toMatchObject({ wishes: [{ salleId: 3, dayOfWeek: 2, startDate: '2027-09-07', startTime: '18:00', endTime: '20:00', frequency: 'weekly', expectedAttendance: null }] });
     });
 
     test('Une campagne fermée pendant la saisie bloque l’envoi', async ({ page }) => {

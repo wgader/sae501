@@ -167,11 +167,18 @@ final class CampaignWishService
             $fail('audience', 'choisissez le public concerné.');
         }
 
-        $attendance = filter_var($line['expectedAttendance'] ?? null, FILTER_VALIDATE_INT);
-        if (false === $attendance || $attendance < 1) {
-            $fail('expectedAttendance', 'indiquez un effectif d’au moins une personne.');
-        } elseif (null !== $salle && null !== $salle->getCapaciteMax() && $attendance > $salle->getCapaciteMax()) {
-            $fail('expectedAttendance', sprintf('l’effectif dépasse la capacité de la salle (%d personnes).', $salle->getCapaciteMax()));
+        $attendance = null;
+        $rawAttendance = $line['expectedAttendance'] ?? null;
+        if (null !== $rawAttendance && '' !== $rawAttendance) {
+            $validatedAttendance = filter_var($rawAttendance, FILTER_VALIDATE_INT);
+            if (false === $validatedAttendance || $validatedAttendance < 1) {
+                $fail('expectedAttendance', 'indiquez un effectif d’au moins une personne.');
+            } else {
+                $attendance = $validatedAttendance;
+                if (null !== $salle && null !== $salle->getCapaciteMax() && $attendance > $salle->getCapaciteMax()) {
+                    $fail('expectedAttendance', sprintf('l’effectif dépasse la capacité de la salle (%d personnes).', $salle->getCapaciteMax()));
+                }
+            }
         }
 
         if (count($errors) > $before || null === $salle) {
@@ -182,7 +189,7 @@ final class CampaignWishService
             return null;
         }
 
-        return new CampaignWish($salle, (int) $day, $startDate, (string) $start, (string) $end, (string) $frequency, $activity, (string) $audience, (int) $attendance);
+        return new CampaignWish($salle, (int) $day, $startDate, (string) $start, (string) $end, (string) $frequency, $activity, (string) $audience, $attendance);
     }
 
     /**

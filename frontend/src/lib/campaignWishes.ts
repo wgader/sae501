@@ -10,13 +10,6 @@ export const WISH_DAYS = [
   { value: 7, label: 'Dimanche' },
 ] as const;
 
-export const WISH_FREQUENCIES = [
-  { value: 'daily', label: 'Quotidienne' },
-  { value: 'weekly', label: 'Hebdomadaire' },
-  { value: 'biweekly', label: 'Bimensuelle (une semaine sur deux)' },
-  { value: 'monthly', label: 'Mensuelle' },
-] as const;
-
 export const WISH_AUDIENCES = [
   { value: 'youth', label: 'Jeunes (moins de 18 ans)' },
   { value: 'adults', label: 'Adultes' },
@@ -35,7 +28,6 @@ export type WishDraft = {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
-  frequency: string;
   activity: string;
   audience: string;
   expectedAttendance: string;
@@ -54,7 +46,6 @@ export function emptyWish(): WishDraft {
     dayOfWeek: '',
     startTime: '18:00',
     endTime: '20:00',
-    frequency: 'weekly',
     activity: '',
     audience: '',
     expectedAttendance: '',
@@ -75,12 +66,13 @@ export function validateWish(wish: WishDraft, rooms: PublicRoom[], periodStart?:
   if (!TIME.test(wish.startTime)) errors.startTime = 'Heure au format HH:mm.';
   if (!TIME.test(wish.endTime)) errors.endTime = 'Heure au format HH:mm.';
   else if (TIME.test(wish.startTime) && wish.endTime <= wish.startTime) errors.endTime = 'La fin doit être après le début.';
-  if (!wish.frequency) errors.frequency = 'Choisissez une fréquence.';
   if (!wish.activity.trim()) errors.activity = 'Décrivez l’activité.';
   else if (wish.activity.trim().length > 120) errors.activity = '120 caractères au plus.';
-  const attendance = Number(wish.expectedAttendance);
-  if (!Number.isInteger(attendance) || attendance < 1) errors.expectedAttendance = 'Au moins une personne.';
-  else if (room?.capaciteMax && attendance > room.capaciteMax) errors.expectedAttendance = `Capacité de la salle : ${room.capaciteMax} personnes.`;
+  if (wish.expectedAttendance !== '') {
+    const attendance = Number(wish.expectedAttendance);
+    if (!Number.isInteger(attendance) || attendance < 1) errors.expectedAttendance = 'Au moins une personne.';
+    else if (room?.capaciteMax && attendance > room.capaciteMax) errors.expectedAttendance = `Capacité de la salle : ${room.capaciteMax} personnes.`;
+  }
   return errors;
 }
 
@@ -108,10 +100,10 @@ export function toWishInput(wish: WishDraft): CampaignWishInput {
     dayOfWeek: Number(wish.dayOfWeek),
     startTime: wish.startTime,
     endTime: wish.endTime,
-    frequency: wish.frequency,
+    frequency: 'weekly',
     activity: wish.activity.trim(),
     audience: 'all',
-    expectedAttendance: Number(wish.expectedAttendance),
+    expectedAttendance: wish.expectedAttendance === '' ? null : Number(wish.expectedAttendance),
   };
 }
 

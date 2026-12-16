@@ -84,7 +84,9 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
           <ul className="max-h-planning-viewport divide-y divide-line overflow-y-auto custom-scrollbar">
             {group.wishes.map((wish) => {
               const isPending = wish.status === 'En attente d’arbitrage par la mairie';
-              const overCapacity = group.salle.capaciteMax !== null && wish.expectedAttendance > group.salle.capaciteMax;
+              const overCapacity = group.salle.capaciteMax !== null
+                && wish.expectedAttendance !== null
+                && wish.expectedAttendance > group.salle.capaciteMax;
               return (
                 <li key={wish.id} className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center">
                   <div className="min-w-0 md:col-span-5">
@@ -94,7 +96,7 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
                   <div className="text-meta text-ink md:col-span-3">
                     <p>{wish.startTime} – {wish.endTime} · {wish.frequency === 'weekly' ? 'chaque semaine' : 'une semaine sur deux'}</p>
                     <p className={overCapacity ? 'font-bold text-danger' : 'text-muted'}>
-                      {wish.audienceLabel} · {wish.expectedAttendance} pers.
+                      {wish.audienceLabel} · {wish.expectedAttendance === null ? 'Effectif non précisé' : `${wish.expectedAttendance} pers.`}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 md:col-span-4 md:justify-end">

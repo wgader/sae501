@@ -54,6 +54,26 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         self::assertCount(1, $this->responseData()['submissions']);
     }
 
+    public function testExpectedAttendanceCanBeOmittedOrNull(): void
+    {
+        $this->createCampaign('-1 day', '+5 days');
+        $gym = $this->createSalle('Gymnase', 80);
+        $this->signInAssociationMember(['salles']);
+
+        $withoutAttendance = $this->line($gym, 2, '18:00', '20:00');
+        unset($withoutAttendance['expectedAttendance']);
+        $nullAttendance = $this->line($gym, 4, '19:00', '21:00');
+        $nullAttendance['expectedAttendance'] = null;
+
+        $this->requestJson('POST', self::URI, ['wishes' => [$withoutAttendance, $nullAttendance]]);
+
+        $this->assertResponseStatusCodeSame(201);
+        $wishes = $this->responseData()['wishes'];
+        self::assertCount(2, $wishes);
+        self::assertNull($wishes[0]['expectedAttendance']);
+        self::assertNull($wishes[1]['expectedAttendance']);
+    }
+
     public function testSubmissionIsRefusedWhenNoCampaignIsOpen(): void
     {
         $this->createCampaign('+2 days', '+5 days', open: false);

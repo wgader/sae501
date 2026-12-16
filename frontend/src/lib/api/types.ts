@@ -641,7 +641,7 @@ export type CampaignWish = {
   activity: string;
   audience: string;
   audienceLabel: string;
-  expectedAttendance: number;
+  expectedAttendance: number | null;
   decisionComment: string | null;
 };
 
@@ -665,7 +665,7 @@ export type CampaignWishInput = {
   frequency: string;
   activity: string;
   audience: string;
-  expectedAttendance: number;
+  expectedAttendance: number | null;
 };
 
 export type CampaignWishError = { line: number | null; field: string | null; message: string };

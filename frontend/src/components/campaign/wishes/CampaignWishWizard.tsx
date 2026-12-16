@@ -12,7 +12,6 @@ import {
   MAX_WISHES,
   WISH_AUDIENCES,
   WISH_DAYS,
-  WISH_FREQUENCIES,
   emptyWish,
   labelOf,
   overlappingWishes,
@@ -117,10 +116,9 @@ export default function CampaignWishWizard({ campaign, onSubmitted, onClosed }: 
     salle: rooms.find((room) => String(room.id) === wish.salleId)?.nom ?? '',
     day: labelOf(WISH_DAYS, wish.dayOfWeek),
     hours: `${wish.startTime} – ${wish.endTime}`,
-    frequency: labelOf(WISH_FREQUENCIES, wish.frequency),
     activity: wish.activity.trim(),
     audience: labelOf(WISH_AUDIENCES, wish.audience),
-    attendance: Number(wish.expectedAttendance),
+    attendance: wish.expectedAttendance === '' ? null : Number(wish.expectedAttendance),
   }));
 
   if (step === 'done' && submitted) {

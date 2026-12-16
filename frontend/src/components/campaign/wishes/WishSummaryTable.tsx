@@ -5,10 +5,10 @@ export interface WishSummaryRow {
   salle: string;
   day: string;
   hours: string;
-  frequency: string;
+  frequency?: string;
   activity: string;
   audience: string;
-  attendance: number;
+  attendance: number | null;
   status?: ReactNode;
   note?: string | null;
 }
@@ -34,7 +34,7 @@ export default function WishSummaryTable({ rows, caption }: { rows: WishSummaryR
               <td className="px-4 py-3 font-bold text-ink max-md:p-0">{row.salle}</td>
               <td className="px-4 py-3 text-ink max-md:p-0">
                 {row.day} · {row.hours}
-                <span className="block text-meta text-muted">{row.frequency}</span>
+                {row.frequency && <span className="block text-meta text-muted">{row.frequency}</span>}
               </td>
               <td className="px-4 py-3 text-ink max-md:p-0">
                 {row.activity}
@@ -42,7 +42,9 @@ export default function WishSummaryTable({ rows, caption }: { rows: WishSummaryR
               </td>
               <td className="px-4 py-3 text-ink max-md:p-0">
                 {row.audience}
-                <span className="block text-meta text-muted">{row.attendance} pers.</span>
+                <span className="block text-meta text-muted">
+                  {row.attendance === null ? 'Effectif non précisé' : `${row.attendance} pers.`}
+                </span>
               </td>
               {row.status && <td className="px-4 py-3 max-md:p-0 max-md:pt-2">{row.status}</td>}
             </tr>
