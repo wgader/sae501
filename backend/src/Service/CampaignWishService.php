@@ -10,6 +10,7 @@ use App\Entity\CampaignWish;
 use App\Entity\CampaignWishSubmission;
 use App\Entity\Salle;
 use App\Entity\User;
+use App\Enum\ReservationPeriod;
 use App\Exception\CampaignWishValidationException;
 use App\Exception\RoomBookingClosedException;
 use App\Message\SendCampaignWishConfirmationMessage;
@@ -23,14 +24,12 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class CampaignWishService
 {
     public const MAX_WISHES = 20;
-    private const TIME_PATTERN = '/^([01]\d|2[0-3]):[0-5]\d$/';
 
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly CampaignRepository $campaignRepository,
         private readonly CampaignService $campaignService,
         private readonly MessageBusInterface $messageBus,
-        private readonly AppSettingsService $settings,
     ) {
     }
 
@@ -73,7 +72,7 @@ final class CampaignWishService
             if (null !== $wish) {
                 foreach ($wishes as $previousIndex => $previous) {
                     if ($wish->overlaps($previous)) {
-                        $errors[] = ['line' => $index + 1, 'field' => 'startTime', 'message' => sprintf('Le vœu %d chevauche le vœu %d (même salle, même jour).', $index + 1, $previousIndex + 1)];
+                        $errors[] = ['line' => $index + 1, 'field' => 'periode', 'message' => sprintf('Le vœu %d chevauche le vœu %d (même salle, même jour et période).', $index + 1, $previousIndex + 1)];
                     }
                 }
                 $wishes[$index] = $wish;
@@ -135,21 +134,9 @@ final class CampaignWishService
             }
         }
 
-        $start = $line['startTime'] ?? null;
-        $end = $line['endTime'] ?? null;
-        $timesValid = is_string($start) && is_string($end)
-            && 1 === preg_match(self::TIME_PATTERN, $start) && 1 === preg_match(self::TIME_PATTERN, $end);
-        if (!$timesValid) {
-            $fail('startTime', 'les horaires doivent être au format HH:mm.');
-        } elseif ($end <= $start) {
-            $fail('endTime', 'l’heure de fin doit être après l’heure de début.');
-        } else {
-            $settings = $this->settings->current();
-            $opening = $settings->getRoomOpeningHour() * 60;
-            $closing = $settings->getRoomClosingHour() * 60;
-            if (AppSettingsService::toMinutes($start) < $opening || AppSettingsService::toMinutes($end) > $closing) {
-                $fail('startTime', sprintf('les salles sont ouvertes de %dh à %dh.', $settings->getRoomOpeningHour(), $settings->getRoomClosingHour()));
-            }
+        $period = $line['periode'] ?? null;
+        if (!is_string($period) || !ReservationPeriod::isValid($period)) {
+            $fail('periode', 'choisissez une période valide.');
         }
 
         $frequency = $line['frequency'] ?? null;
@@ -189,7 +176,7 @@ final class CampaignWishService
             return null;
         }
 
-        return new CampaignWish($salle, (int) $day, $startDate, (string) $start, (string) $end, (string) $frequency, $activity, (string) $audience, $attendance);
+        return new CampaignWish($salle, (int) $day, $startDate, (string) $period, (string) $frequency, $activity, (string) $audience, $attendance);
     }
 
     /**
@@ -205,8 +192,8 @@ final class CampaignWishService
             'dayOfWeek' => $wish->getDayOfWeek(),
             'startDate' => $wish->getStartDate()->format('Y-m-d'),
             'dayLabel' => CampaignWish::DAYS[$wish->getDayOfWeek()] ?? '',
-            'startTime' => $wish->getStartTime(),
-            'endTime' => $wish->getEndTime(),
+            'periode' => $wish->getPeriode(),
+            'periodeLabel' => ReservationPeriod::label($wish->getPeriode()),
             'frequency' => $wish->getFrequency(),
             'frequencyLabel' => CampaignWish::FREQUENCIES[$wish->getFrequency()] ?? $wish->getFrequency(),
             'activity' => $wish->getActivity(),

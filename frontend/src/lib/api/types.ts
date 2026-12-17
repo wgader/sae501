@@ -625,6 +625,8 @@ export type CampaignCurrentResponse = {
 
 /** Vœu récurrent d'une association pour la campagne annuelle des salles. */
 export type CampaignWishStatus = 'En attente d’arbitrage par la mairie' | 'Attribué' | 'Refusé';
+export type CampaignWishFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly';
+export type CampaignWishAudience = 'youth' | 'adults' | 'seniors' | 'all' | 'disability';
 
 export type CampaignWish = {
   id: number;
@@ -634,9 +636,9 @@ export type CampaignWish = {
   startDate?: string;
   dayOfWeek: number;
   dayLabel: string;
-  startTime: string;
-  endTime: string;
-  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  periode: BookingPeriod;
+  periodeLabel: string;
+  frequency: CampaignWishFrequency;
   frequencyLabel: string;
   activity: string;
   audience: string;
@@ -660,17 +662,16 @@ export type CampaignWishInput = {
   salleId: number;
   startDate: string;
   dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  frequency: string;
+  periode: BookingPeriod;
+  frequency: CampaignWishFrequency;
   activity: string;
-  audience: string;
+  audience: CampaignWishAudience;
   expectedAttendance: number | null;
 };
 
 export type CampaignWishError = { line: number | null; field: string | null; message: string };
 
-/** Vœux d'une campagne côté mairie, regroupés par créneau (même salle, même jour, horaires qui se chevauchent). */
+/** Vœux d'une campagne côté mairie, regroupés par salle, jour et période qui se chevauche. */
 export type AdminCampaignWish = CampaignWish & {
   association: { id: number; nom: string };
   submittedAt: string;
@@ -681,8 +682,7 @@ export type AdminCampaignWishGroup = {
   salle: { id: number; nom: string; capaciteMax: number | null };
   dayOfWeek: number;
   dayLabel: string;
-  startTime: string;
-  endTime: string;
+  periodeLabel: string;
   disputed: boolean;
   wishes: AdminCampaignWish[];
 };

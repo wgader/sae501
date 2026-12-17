@@ -19,9 +19,9 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
     {
         [$campaign, $gym] = $this->setUpCampaign();
         for ($i = 1; $i <= 10; ++$i) {
-            $this->wish($campaign, $gym, 'Club '.$i, 2, '18:00', $i % 2 ? '20:00' : '19:30');
+            $this->wish($campaign, $gym, 'Club '.$i, 2, 'morning');
         }
-        $this->wish($campaign, $gym, 'Club seul', 3, '10:00', '11:00');
+        $this->wish($campaign, $gym, 'Club seul', 3, 'afternoon');
         $this->signInAgent(['ROLE_GESTION_SALLE']);
 
         $this->requestJson('GET', '/api/admin/campaign-wishes/campaigns/'.$campaign->getId());
@@ -31,17 +31,36 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
         self::assertCount(2, $data['groups']);
         self::assertTrue($data['groups'][0]['disputed']);
         self::assertCount(10, $data['groups'][0]['wishes']);
-        self::assertSame(['18:00', '20:00'], [$data['groups'][0]['startTime'], $data['groups'][0]['endTime']]);
+        self::assertSame('Matin', $data['groups'][0]['periodeLabel']);
         self::assertFalse($data['groups'][1]['disputed']);
+        self::assertSame('Après-midi', $data['groups'][1]['periodeLabel']);
         self::assertSame(['total' => 11, 'pending' => 11, 'accepted' => 0, 'refused' => 0, 'disputed' => 1], $data['counts']);
+    }
+
+    public function testFullDayPeriodGroupsAllConflictingPeriodsTogether(): void
+    {
+        [$campaign, $gym] = $this->setUpCampaign();
+        $this->wish($campaign, $gym, 'Matin', 2, 'morning');
+        $this->wish($campaign, $gym, 'Après-midi', 2, 'afternoon');
+        $this->wish($campaign, $gym, 'Journée', 2, 'full_day');
+        $this->signInAgent(['ROLE_GESTION_SALLE']);
+
+        $this->requestJson('GET', '/api/admin/campaign-wishes/campaigns/'.$campaign->getId());
+
+        $this->assertResponseIsSuccessful();
+        $groups = $this->responseData()['groups'];
+        self::assertCount(1, $groups);
+        self::assertTrue($groups[0]['disputed']);
+        self::assertCount(3, $groups[0]['wishes']);
+        self::assertSame('Matin / Après-midi / Toute la journée', $groups[0]['periodeLabel']);
     }
 
     public function testAttributingASlotCanRefuseTheCompetitorsInOneGo(): void
     {
         [$campaign, $gym] = $this->setUpCampaign();
-        $winner = $this->wish($campaign, $gym, 'Basket', 2, '18:00', '20:00');
-        $other = $this->wish($campaign, $gym, 'Judo', 2, '19:00', '21:00');
-        $elsewhere = $this->wish($campaign, $gym, 'Yoga', 2, '21:00', '22:00');
+        $winner = $this->wish($campaign, $gym, 'Basket', 2, 'morning');
+        $other = $this->wish($campaign, $gym, 'Judo', 2, 'morning');
+        $elsewhere = $this->wish($campaign, $gym, 'Yoga', 2, 'afternoon');
         $this->signInAgent(['ROLE_GESTION_SALLE']);
 
         $this->requestJson('POST', '/api/admin/campaign-wishes/'.$winner->getId().'/accept', ['refuseOthers' => true]);
@@ -52,15 +71,15 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
         $refused = $this->em->find(CampaignWish::class, $other->getId());
         self::assertSame(CampaignWish::STATUS_REFUSED, $refused?->getStatus());
         self::assertNotEmpty($refused?->getDecisionComment());
-        // 21:00 ne chevauche pas 18:00-20:00 : ce vœu reste à arbitrer.
+        // Après-midi ne chevauche pas Matin : ce vœu reste à arbitrer.
         self::assertSame(CampaignWish::STATUS_PENDING, $this->em->find(CampaignWish::class, $elsewhere->getId())?->getStatus());
     }
 
     public function testASlotCannotBeGivenTwiceAndARefusalNeedsAReason(): void
     {
         [$campaign, $gym] = $this->setUpCampaign();
-        $first = $this->wish($campaign, $gym, 'Basket', 2, '18:00', '20:00');
-        $second = $this->wish($campaign, $gym, 'Judo', 2, '19:00', '21:00');
+        $first = $this->wish($campaign, $gym, 'Basket', 2, 'morning');
+        $second = $this->wish($campaign, $gym, 'Judo', 2, 'morning');
         $this->signInAgent(['ROLE_GESTION_SALLE']);
 
         $this->requestJson('POST', '/api/admin/campaign-wishes/'.$first->getId().'/accept');
@@ -114,11 +133,11 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
         return [$campaign, $gym];
     }
 
-    private function wish(Campaign $campaign, Salle $salle, string $club, int $day, string $start, string $end): CampaignWish
+    private function wish(Campaign $campaign, Salle $salle, string $club, int $day, string $period): CampaignWish
     {
         $association = (new Association())->setNom($club)->setStatut('VALIDATED')->setModuleSalleActif(true);
         $this->em->persist($association);
-        $wish = new CampaignWish($salle, $day, new \DateTimeImmutable('2027-09-01'), $start, $end, 'weekly', 'Entraînement', 'youth', 20);
+        $wish = new CampaignWish($salle, $day, new \DateTimeImmutable('2027-09-01'), $period, 'weekly', 'Entraînement', 'youth', 20);
         $submission = (new CampaignWishSubmission($campaign, $association, null))->addWish($wish);
         $this->em->persist($submission);
         $this->em->flush();

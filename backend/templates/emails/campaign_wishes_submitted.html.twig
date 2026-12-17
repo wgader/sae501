@@ -13,7 +13,7 @@
           {% for wish in wishes %}
             <tr style="border-top:1px solid #E5E5E0;">
               <td style="padding:10px 12px;">{{ wish.salle.nom }}</td>
-              <td style="padding:10px 12px;">{{ wish.dayLabel }} {{ wish.startTime }}–{{ wish.endTime }}<br><span style="color:#61646B;">{{ wish.frequencyLabel }}</span></td>
+              <td style="padding:10px 12px;">{{ wish.dayLabel }} · {{ wish.periodeLabel }}<br><span style="color:#61646B;">{{ wish.frequencyLabel }}</span></td>
               <td style="padding:10px 12px;">{{ wish.activity }}<br><span style="color:#61646B;">{{ wish.audienceLabel }}{% if wish.expectedAttendance is not null %} · {{ wish.expectedAttendance }} pers.{% else %} · Effectif non précisé{% endif %}</span></td>
             </tr>
           {% endfor %}

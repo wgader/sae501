@@ -53,6 +53,11 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
     : group.disputed
       ? `${group.wishes.length} vœux en concurrence`
       : '1 vœu';
+  const competitorsFor = (wish: AdminCampaignWish) => group.wishes.filter((other) =>
+    other.id !== wish.id
+    && other.status === 'En attente d’arbitrage par la mairie'
+    && (wish.periode === 'full_day' || other.periode === 'full_day' || wish.periode === other.periode),
+  ).length;
 
   return (
     <li className={groupVariants({ state, open })}>
@@ -67,7 +72,7 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-black text-ink">{group.salle.nom}</span>
           <span className="block text-body-sm text-muted">
-            {group.dayLabel} · {group.startTime} – {group.endTime}
+            {group.dayLabel} · {group.periodeLabel}
           </span>
         </span>
         <span className={countVariants({ state })}>
@@ -94,7 +99,7 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
                     <p className="truncate text-meta text-muted">{wish.activity}</p>
                   </div>
                   <div className="text-meta text-ink md:col-span-3">
-                    <p>{wish.startTime} – {wish.endTime} · {wish.frequency === 'weekly' ? 'chaque semaine' : 'une semaine sur deux'}</p>
+                    <p>{wish.periodeLabel} · {wish.frequency === 'weekly' ? 'chaque semaine' : 'une semaine sur deux'}</p>
                     <p className={overCapacity ? 'font-bold text-danger' : 'text-muted'}>
                       {wish.audienceLabel} · {wish.expectedAttendance === null ? 'Effectif non précisé' : `${wish.expectedAttendance} pers.`}
                     </p>
@@ -103,7 +108,7 @@ export default function WishSlotGroup({ group, open, onToggle, onAccept, onRefus
                     {isPending ? (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => onRefuse(wish)}>Refuser</Button>
-                        <Button size="sm" disabled={Boolean(winner)} onClick={() => onAccept(wish, pending.length - 1)}>Attribuer</Button>
+                        <Button size="sm" disabled={Boolean(winner)} onClick={() => onAccept(wish, competitorsFor(wish))}>Attribuer</Button>
                       </>
                     ) : (
                       <>

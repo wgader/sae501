@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\Campaign;
 use App\Entity\CampaignWish;
+use App\Enum\ReservationPeriod;
 use App\Repository\CampaignWishRepository;
 use App\Service\CampaignWishService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,7 +19,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Arbitrage des vœux récurrents par la mairie. Les vœux sont regroupés par créneau disputé :
- * même salle, même jour, horaires qui se chevauchent.
+ * même salle, même jour et période qui se chevauche.
  */
 #[Route('/api/admin/campaign-wishes')]
 #[IsGranted('ROLE_GESTION_SALLE')]
@@ -117,8 +118,8 @@ final class CampaignWishAdministrationController extends AbstractController
     }
 
     /**
-     * Regroupe les vœux (déjà triés par salle, jour, heure) en créneaux : un groupe réunit les
-     * vœux d'une même salle et d'un même jour dont les horaires se chevauchent de proche en proche.
+     * Regroupe les vœux en créneaux : une période complète est en conflit avec toutes les autres
+     * périodes du même jour et de la même salle.
      *
      * @param list<CampaignWish> $wishes
      *
@@ -126,51 +127,53 @@ final class CampaignWishAdministrationController extends AbstractController
      */
     public static function groupByDisputedSlot(array $wishes): array
     {
-        $groups = [];
-        $current = null;
+        $byRoomDay = [];
         foreach ($wishes as $wish) {
-            $sameDay = null !== $current
-                && $current['salleId'] === $wish->getSalle()?->getId()
-                && $current['dayOfWeek'] === $wish->getDayOfWeek();
-            if ($sameDay && $wish->getStartTime() < $current['endTime']) {
-                $current['endTime'] = max($current['endTime'], $wish->getEndTime());
-                $current['wishes'][] = $wish;
-                continue;
-            }
-            if (null !== $current) {
-                $groups[] = $current;
-            }
-            $current = [
-                'salleId' => $wish->getSalle()?->getId(),
-                'dayOfWeek' => $wish->getDayOfWeek(),
-                'startTime' => $wish->getStartTime(),
-                'endTime' => $wish->getEndTime(),
-                'wishes' => [$wish],
-            ];
-        }
-        if (null !== $current) {
-            $groups[] = $current;
+            $roomId = $wish->getSalle()?->getId();
+            $key = sprintf('%d-%d', $roomId, $wish->getDayOfWeek());
+            $byRoomDay[$key]['salleId'] = $roomId;
+            $byRoomDay[$key]['dayOfWeek'] = $wish->getDayOfWeek();
+            $byRoomDay[$key]['wishes'][] = $wish;
         }
 
-        return array_map(static function (array $group): array {
-            /** @var list<CampaignWish> $members */
-            $members = $group['wishes'];
-            $first = $members[0];
+        $groups = [];
+        foreach ($byRoomDay as $roomDay) {
+            /** @var list<CampaignWish> $wishesForRoomDay */
+            $wishesForRoomDay = $roomDay['wishes'];
+            $byPeriod = [];
+            foreach ($wishesForRoomDay as $wish) {
+                $byPeriod[$wish->getPeriode()][] = $wish;
+            }
 
-            return [
-                'key' => sprintf('%d-%d-%s', $group['salleId'], $group['dayOfWeek'], $group['startTime']),
-                'salle' => ['id' => $group['salleId'], 'nom' => $first->getSalle()?->getNom(), 'capaciteMax' => $first->getSalle()?->getCapaciteMax()],
-                'dayOfWeek' => $group['dayOfWeek'],
-                'dayLabel' => CampaignWish::DAYS[$group['dayOfWeek']] ?? '',
-                'startTime' => $group['startTime'],
-                'endTime' => $group['endTime'],
-                'disputed' => count($members) > 1,
-                'wishes' => array_map(static fn (CampaignWish $wish): array => CampaignWishService::serializeWish($wish) + [
+            $hasFullDay = isset($byPeriod[ReservationPeriod::FULL_DAY]);
+            $periodSets = $hasFullDay
+                ? [array_values(array_filter(ReservationPeriod::VALUES, static fn (string $period): bool => isset($byPeriod[$period])))]
+                : array_map(static fn (string $period): array => [$period], array_values(array_filter(ReservationPeriod::VALUES, static fn (string $period): bool => isset($byPeriod[$period]))));
+
+            foreach ($periodSets as $periods) {
+                $members = [];
+                foreach ($periods as $period) {
+                    array_push($members, ...$byPeriod[$period]);
+                }
+                $first = $members[0];
+                $periodLabels = array_map(static fn (string $period): string => ReservationPeriod::label($period) ?? $period, $periods);
+
+                $groups[] = [
+                    'key' => sprintf('%d-%d-%s', $roomDay['salleId'], $roomDay['dayOfWeek'], implode('-', $periods)),
+                    'salle' => ['id' => $roomDay['salleId'], 'nom' => $first->getSalle()?->getNom(), 'capaciteMax' => $first->getSalle()?->getCapaciteMax()],
+                    'dayOfWeek' => $roomDay['dayOfWeek'],
+                    'dayLabel' => CampaignWish::DAYS[$roomDay['dayOfWeek']] ?? '',
+                    'periodeLabel' => implode(' / ', $periodLabels),
+                    'disputed' => count($members) > 1,
+                    'wishes' => array_map(static fn (CampaignWish $wish): array => CampaignWishService::serializeWish($wish) + [
                     'association' => ['id' => $wish->getSubmission()?->getAssociation()?->getId(), 'nom' => $wish->getSubmission()?->getAssociation()?->getNom()],
                     'submittedAt' => $wish->getSubmission()?->getSubmittedAt()->format(\DateTimeInterface::ATOM),
-                ], $members),
-            ];
-        }, $groups);
+                    ], $members),
+                ];
+            }
+        }
+
+        return $groups;
     }
 
     /**
