@@ -155,25 +155,6 @@ export function collapseLanes(placed: PlacedDay): { items: PlacedDay['items']; o
   return { items: visible, overflow, lanes: lastLane };
 }
 
-/** Filtres communs aux vues semaine et mois : les deux affichent les mêmes demandes. */
-export interface PlanningFilters {
-  salleId: string;
-  associationId: string;
-  showRefused: boolean;
-}
-
-export const INITIAL_PLANNING_FILTERS: PlanningFilters = { salleId: '', associationId: '', showRefused: false };
-
-export function filterPlanning(requests: CampaignRequest[], filters: PlanningFilters): CampaignRequest[] {
-  return requests.filter(
-    (request) =>
-      request.status !== 'closed' &&
-      (filters.showRefused || request.status !== 'refused') &&
-      (!filters.salleId || String(request.salle.id) === filters.salleId) &&
-      (!filters.associationId || String(request.association.id) === filters.associationId),
-  );
-}
-
 /** Premier jour du mois du jour donné. */
 export function startOfMonth(day: string): string {
   return `${day.slice(0, 7)}-01`;
