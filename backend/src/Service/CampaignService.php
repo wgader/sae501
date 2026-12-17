@@ -14,6 +14,7 @@ final class CampaignService
         private readonly EntityManagerInterface $entityManager,
         private readonly CampaignRepository $repository,
         private readonly CampaignLaunchedNotifier $campaignLaunchedNotifier,
+        private readonly CampaignRequestService $requestService,
     ) {
     }
 
@@ -40,6 +41,8 @@ final class CampaignService
 
         $campaign->setStatus(Campaign::STATUS_CLOSED)->touch();
         $this->entityManager->flush();
+        // Clôturer valide la campagne : les créneaux sans concurrence sont confirmés.
+        $this->requestService->confirmUncontested($campaign, 'Clôture de la campagne');
 
         return $campaign;
     }
@@ -133,6 +136,11 @@ final class CampaignService
         }
         foreach ($launched as $campaign) {
             $this->campaignLaunchedNotifier->notify($campaign);
+        }
+        foreach ($updated as $campaign) {
+            if (Campaign::STATUS_CLOSED === $campaign->getStatus()) {
+                $this->requestService->confirmUncontested($campaign, 'Clôture de la campagne');
+            }
         }
 
         return $updated;

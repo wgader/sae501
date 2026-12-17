@@ -118,7 +118,8 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
         self::assertSame([], $data['skipped']);
         self::assertSame('2027-09-01 18:00', $planned[0]->getDateDebut()?->format('Y-m-d H:i'));
         self::assertSame('2027-09-08', $planned[1]->getDateDebut()?->format('Y-m-d'));
-        self::assertSame(CampaignRequestService::STATUS_ACCEPTED, $planned[0]->getStatut());
+        // Campagne en cours : le créneau attend la validation de la campagne.
+        self::assertSame(CampaignRequestService::STATUS_PENDING, $planned[0]->getStatut());
         self::assertSame('Chorale', $planned[0]->getAssociation()?->getNom());
         self::assertSame($campaign->getId(), $planned[0]->getCampaign()?->getId());
 
@@ -146,6 +147,42 @@ final class CampaignWishAdministrationControllerTest extends ControllerRouteTest
         $this->assertResponseIsSuccessful();
         $this->requestJson('POST', '/api/admin/campaign-wishes/'.$first->getId().'/accept');
         $this->assertResponseStatusCodeSame(409);
+    }
+
+    public function testClosingTheCampaignConfirmsOnlyUncontestedSlots(): void
+    {
+        [$campaign, $gym] = $this->setUpCampaign();
+        $wish = $this->wish($campaign, $gym, 'Chorale', 3, 'evening');
+        $this->signInAgent(['ROLE_GESTION_SALLE']);
+        $this->requestJson('POST', '/api/admin/campaign-wishes/'.$wish->getId().'/accept');
+        $this->assertResponseIsSuccessful();
+
+        // Une autre association demande la même salle le premier mercredi : ce créneau reste à départager.
+        $this->em->clear();
+        $first = $this->em->getRepository(ReservationSalle::class)->findOneBy(['campaignWish' => $wish->getId()], ['dateDebut' => 'ASC']);
+        self::assertNotNull($first);
+        $theatre = (new Association())->setNom('Théâtre')->setStatut('VALIDATED')->setModuleSalleActif(true);
+        $this->em->persist($theatre);
+        $rival = (new ReservationSalle())
+            ->setAssociation($theatre)
+            ->setSalle($first->getSalle())
+            ->setCampaign($first->getCampaign())
+            ->setMotifEvenement('Répétition')
+            ->setDateDebut($first->getDateDebut())
+            ->setDateFin($first->getDateFin())
+            ->setStatut(CampaignRequestService::STATUS_PENDING)
+            ->setCreatedAt(new \DateTimeImmutable());
+        $this->em->persist($rival);
+        $this->em->flush();
+
+        $this->requestJson('POST', '/api/admin/campaigns/'.$campaign->getId().'/close');
+        $this->assertResponseIsSuccessful();
+
+        $this->em->clear();
+        $planned = $this->em->getRepository(ReservationSalle::class)->findBy(['campaignWish' => $wish->getId()], ['dateDebut' => 'ASC']);
+        self::assertSame(CampaignRequestService::STATUS_PENDING, $planned[0]->getStatut());
+        self::assertSame(CampaignRequestService::STATUS_ACCEPTED, $planned[1]->getStatut());
+        self::assertSame(CampaignRequestService::STATUS_PENDING, $this->em->find(ReservationSalle::class, $rival->getId())?->getStatut());
     }
 
     public function testOnlyRoomAgentsCanArbitrate(): void

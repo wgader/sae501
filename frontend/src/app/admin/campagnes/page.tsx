@@ -229,6 +229,7 @@ export default function AdminCampaignsPage() {
             />
             <CampaignRequestsSection
               periodStart={selectedCampaign.periodStart?.slice(0, 10) ?? null}
+              campaignOpen={selectedCampaign.status === 'ACTIVE'}
               requests={requests}
               isLoading={requestsLoading}
               error={requestsError}

@@ -5,7 +5,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { IconChevronLeft, IconChevronRight, IconWarning } from '@/components/ui/icons';
 import CampaignRequestStatusBadge, { CAMPAIGN_REQUEST_STATUS_LABELS } from '@/components/admin/campaign/CampaignRequestStatusBadge';
-import { planningControlVariants } from '@/components/admin/campaign/PlanningFilterBar';
+import { planningControlVariants } from '@/components/admin/campaign/planningStyles';
 import Dialog from '@/components/ui/Dialog';
 import { formatDayLabel, formatSlotTime, slotDate } from '@/lib/campaignDates';
 import {
@@ -24,7 +24,7 @@ import {
 import type { CampaignRequest } from '@/lib/api/types';
 
 interface CampaignPlanningProps {
-  /** Demandes déjà filtrées (salle, association, refusées) par la barre de filtres commune. */
+  /** Demandes déjà filtrées (statut, salle, association) par les filtres communs aux trois vues. */
   requests: CampaignRequest[];
   /** Premier jour réservable de la campagne (AAAA-MM-JJ). */
   periodStart: string | null;

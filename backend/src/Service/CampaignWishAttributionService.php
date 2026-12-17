@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Campaign;
 use App\Entity\CampaignWish;
 use App\Entity\DemandeStatusHistory;
 use App\Entity\ReservationSalle;
@@ -57,6 +58,12 @@ final class CampaignWishAttributionService
         $step = self::STEPS[$wish->getFrequency()] ?? self::STEPS['weekly'];
         $agentName = trim(($agent->getPrenom() ?? '').' '.($agent->getNom() ?? ''));
 
+        // Pendant la campagne, le créneau attend la validation de la campagne (à sa clôture) ;
+        // une fois la campagne clôturée, l’attribution vaut acceptation.
+        $status = Campaign::STATUS_CLOSED === $campaign->getStatus()
+            ? CampaignRequestService::STATUS_ACCEPTED
+            : CampaignRequestService::STATUS_PENDING;
+
         $created = [];
         $skipped = [];
         for ($day = $wish->getStartDate(); $day->format('Y-m-d') <= $lastDay->format('Y-m-d'); $day = $day->modify($step)) {
@@ -65,7 +72,7 @@ final class CampaignWishAttributionService
             if ($start < $now) {
                 continue;
             }
-            if ([] !== $this->reservationRepository->findAcceptedOverlaps($salle, $start, $end)) {
+            if ([] !== $this->reservationRepository->findAttributedOverlaps($salle, $start, $end)) {
                 $skipped[] = $day->format('Y-m-d');
                 continue;
             }
@@ -80,7 +87,7 @@ final class CampaignWishAttributionService
                 ->setDateFin($end)
                 ->setPeriode($wish->getPeriode())
                 ->setCapaciteAttendue($wish->getExpectedAttendance())
-                ->setStatut(CampaignRequestService::STATUS_ACCEPTED)
+                ->setStatut($status)
                 ->setCreatedAt($now);
             $this->entityManager->persist($reservation);
             $created[] = $reservation;
@@ -96,7 +103,7 @@ final class CampaignWishAttributionService
             $this->entityManager->persist(new DemandeStatusHistory(
                 'salle',
                 (int) $reservation->getId(),
-                CampaignRequestService::STATUS_ACCEPTED,
+                $status,
                 'Créneau régulier attribué',
                 \sprintf('Vœu de campagne attribué : %s, %s.', $salle->getNom(), $reservation->getSlotLabel()),
                 $agentName,
@@ -109,7 +116,7 @@ final class CampaignWishAttributionService
                 $user,
                 'Créneau régulier attribué',
                 \sprintf(
-                    'Votre vœu « %s » est attribué : %s, %s (%s) à partir du %s. %d créneau%s ajouté%s à votre planning.',
+                    'Votre vœu « %s » est attribué : %s, %s (%s) à partir du %s. %d créneau%s ajouté%s à votre planning%s.',
                     $wish->getActivity(),
                     $salle->getNom(),
                     mb_strtolower(CampaignWish::DAYS[$wish->getDayOfWeek()] ?? ''),
@@ -118,6 +125,7 @@ final class CampaignWishAttributionService
                     \count($created),
                     \count($created) > 1 ? 'x' : '',
                     \count($created) > 1 ? 's' : '',
+                    CampaignRequestService::STATUS_PENDING === $status ? ', confirmés à la validation de la campagne' : '',
                 ),
                 RoomReservationDecisionNotifier::NOTIFICATION_TYPE,
                 $created[0]->getId(),
@@ -137,7 +145,7 @@ final class CampaignWishAttributionService
         $agentName = trim(($agent->getPrenom() ?? '').' '.($agent->getNom() ?? ''));
         $cancelled = 0;
         foreach ($this->reservationRepository->findBy(['campaignWish' => $wish]) as $reservation) {
-            if (CampaignRequestService::STATUS_ACCEPTED !== $reservation->getStatut()) {
+            if (!\in_array($reservation->getStatut(), [CampaignRequestService::STATUS_ACCEPTED, CampaignRequestService::STATUS_PENDING], true)) {
                 continue;
             }
             $reservation

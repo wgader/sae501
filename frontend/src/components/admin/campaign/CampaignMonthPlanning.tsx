@@ -6,13 +6,13 @@ import { cn } from '@/lib/utils';
 import { IconChevronLeft, IconChevronRight, IconClock, IconWarning } from '@/components/ui/icons';
 import Dialog from '@/components/ui/Dialog';
 import CampaignRequestStatusBadge, { CAMPAIGN_REQUEST_STATUS_LABELS } from '@/components/admin/campaign/CampaignRequestStatusBadge';
-import { planningControlVariants } from '@/components/admin/campaign/PlanningFilterBar';
+import { planningControlVariants } from '@/components/admin/campaign/planningStyles';
 import { formatDayLabel, formatSlotTime } from '@/lib/campaignDates';
 import { addMonths, monthLabel, monthWeeks, requestsByDay, startOfMonth, todayKey } from '@/lib/campaignPlanning';
 import type { CampaignRequest } from '@/lib/api/types';
 
 interface CampaignMonthPlanningProps {
-  /** Demandes déjà filtrées (salle, association, refusées) par la barre de filtres commune. */
+  /** Demandes déjà filtrées (statut, salle, association) par les filtres communs aux trois vues. */
   requests: CampaignRequest[];
   /** Premier jour réservable de la campagne (AAAA-MM-JJ). */
   periodStart: string | null;

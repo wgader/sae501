@@ -10,13 +10,13 @@ import CampaignRequestCard from '@/components/admin/campaign/CampaignRequestCard
 import CampaignRequestList from '@/components/admin/campaign/CampaignRequestList';
 import CampaignPlanning from '@/components/admin/campaign/CampaignPlanning';
 import CampaignMonthPlanning from '@/components/admin/campaign/CampaignMonthPlanning';
-import PlanningFilterBar from '@/components/admin/campaign/PlanningFilterBar';
+import PlanningLegend from '@/components/admin/campaign/PlanningLegend';
 import RefuseRequestDialog, { type ReasonIntent } from '@/components/admin/campaign/RefuseRequestDialog';
 import { formatDayLabel, slotDate } from '@/lib/campaignDates';
 import SlotFormDialog, { type SlotFormSubmit } from '@/components/admin/campaign/SlotFormDialog';
 import type { CampaignRequestActions } from '@/hooks/useCampaignRequests';
 import { applyRequestFilters, competitorNames, countRequestsByStatus } from '@/lib/roomRequestFilters';
-import { INITIAL_PLANNING_FILTERS, filterPlanning, initialWeek, type PlanningFilters } from '@/lib/campaignPlanning';
+import { initialWeek } from '@/lib/campaignPlanning';
 import type { CampaignRequest } from '@/lib/api/types';
 import { downloadRoomReservationDossierPdf } from '@/lib/api';
 import { logger } from '@/lib/logger';
@@ -29,6 +29,8 @@ interface Option {
 interface CampaignRequestsSectionProps {
   /** Premier jour réservable : semaine affichée par défaut sur le planning. */
   periodStart: string | null;
+  /** Campagne ouverte : une demande déplacée attend la validation de la campagne. */
+  campaignOpen: boolean;
   requests: CampaignRequest[];
   isLoading: boolean;
   error: string | null;
@@ -57,11 +59,13 @@ const viewTabVariants = cva('h-7 rounded-control px-4 text-meta font-bold upperc
   },
 });
 
-const INITIAL_FILTERS: CampaignRequestFilterValues = { status: 'pending', salleId: '', search: '' };
+// Mêmes filtres pour la semaine, le mois et la liste : changer de vue ne perd rien.
+const INITIAL_FILTERS: CampaignRequestFilterValues = { status: 'all', salleId: '', search: '' };
 
 /** Suivi et décisions sur les demandes de salle de la campagne sélectionnée. */
 export default function CampaignRequestsSection({
   periodStart,
+  campaignOpen,
   requests,
   isLoading,
   error,
@@ -72,7 +76,6 @@ export default function CampaignRequestsSection({
 }: CampaignRequestsSectionProps) {
   const [filters, setFilters] = useState<CampaignRequestFilterValues>(INITIAL_FILTERS);
   const [view, setView] = useState<View>('week');
-  const [planningFilters, setPlanningFilters] = useState<PlanningFilters>(INITIAL_PLANNING_FILTERS);
   // Jour affiché par les vues semaine et mois, propre à la campagne sélectionnée.
   const [planningDay, setPlanningDay] = useState<{ campaignId: number | null; day: string } | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -88,17 +91,8 @@ export default function CampaignRequestsSection({
   const campaignId = requests[0]?.campaignId ?? null;
   const shownDay = planningDay?.campaignId === campaignId ? planningDay.day : initialWeek(requests, periodStart);
   const changeDay = (day: string) => setPlanningDay({ campaignId, day });
-  const planningRequests = filterPlanning(requests, planningFilters);
-  // Toutes les associations présentes dans la campagne, même celles dont le compte n'est pas encore validé.
-  const planningAssociations = [
-    ...new Map(
-      requests
-        .filter((request) => request.association.id !== null)
-        .map((request) => [request.association.id as number, request.association.nom ?? `Association ${request.association.id}`]),
-    ).entries(),
-  ]
-    .map(([id, nom]) => ({ id, nom }))
-    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  // Les demandes clôturées (campagne terminée, annulées) n'occupent plus le planning.
+  const planningRequests = visibleRequests.filter((request) => request.status !== 'closed');
   const isPlanning = view === 'week' || view === 'month';
   const hasFilters = filters.status !== 'all' || filters.salleId !== '' || filters.search !== '';
 
@@ -164,7 +158,11 @@ export default function CampaignRequestsSection({
   const submitSlot = async (values: SlotFormSubmit) => {
     if (slotDialog?.mode === 'reschedule') {
       await actions.reschedule(slotDialog.request, { salleId: values.salleId, dateDebut: values.dateDebut, dateFin: values.dateFin }, values.reason);
-      onFeedback(`Demande de ${slotDialog.request.association.nom} modifiée et acceptée.`);
+      onFeedback(
+        campaignOpen
+          ? `Demande de ${slotDialog.request.association.nom} déplacée : elle sera confirmée à la validation de la campagne.`
+          : `Demande de ${slotDialog.request.association.nom} déplacée et acceptée.`,
+      );
     } else if (values.associationId !== null) {
       await actions.addSlot({
         associationId: values.associationId,
@@ -214,7 +212,7 @@ export default function CampaignRequestsSection({
         </div>
       </header>
 
-      {view === 'list' && <CampaignRequestFilters values={filters} counts={counts} salles={salles} onChange={setFilters} />}
+      <CampaignRequestFilters values={filters} counts={counts} salles={salles} onChange={setFilters} />
 
       {actionError && (
         <p role="alert" className="rounded-soft bg-danger/10 px-4 py-3 text-body-sm font-semibold text-danger">
@@ -236,7 +234,7 @@ export default function CampaignRequestsSection({
 
       {isPlanning && !error && (requests.length > 0 || !isLoading) && (
         <>
-          <PlanningFilterBar filters={planningFilters} salles={salles} associations={planningAssociations} onChange={setPlanningFilters} />
+          <PlanningLegend />
           {view === 'week' ? (
             <CampaignPlanning
               requests={planningRequests}
@@ -313,6 +311,7 @@ export default function CampaignRequestsSection({
         request={slotDialog?.mode === 'reschedule' ? slotDialog.request : null}
         salles={salles}
         associations={associations}
+        campaignOpen={campaignOpen}
         onClose={() => setSlotDialog(null)}
         onSubmit={submitSlot}
       />
