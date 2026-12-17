@@ -25,8 +25,8 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         $this->signInAssociationMember(['salles']);
 
         $this->requestJson('POST', self::URI, ['wishes' => [
-            $this->line($gym, 2, '18:00', '20:00'),
-            $this->line($gym, 4, '19:00', '21:00', 'biweekly'),
+            $this->line($gym, 2, 'morning'),
+            $this->line($gym, 4, 'evening', 'biweekly'),
         ]]);
 
         $this->assertResponseStatusCodeSame(201);
@@ -36,6 +36,7 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
             self::assertSame(CampaignWish::TYPE_RECURRENT, $wish['type']);
             self::assertSame('En attente d’arbitrage par la mairie', $wish['status']);
         }
+        self::assertSame(['morning', 'evening'], array_column($submission['wishes'], 'periode'));
 
         // L'accusé de réception part par la file asynchrone, avec un seul message pour le dossier.
         /** @var InMemoryTransport $transport */
@@ -54,13 +55,33 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         self::assertCount(1, $this->responseData()['submissions']);
     }
 
+    public function testExpectedAttendanceCanBeOmittedOrNull(): void
+    {
+        $this->createCampaign('-1 day', '+5 days');
+        $gym = $this->createSalle('Gymnase', 80);
+        $this->signInAssociationMember(['salles']);
+
+        $withoutAttendance = $this->line($gym, 2, 'morning');
+        unset($withoutAttendance['expectedAttendance']);
+        $nullAttendance = $this->line($gym, 4, 'evening');
+        $nullAttendance['expectedAttendance'] = null;
+
+        $this->requestJson('POST', self::URI, ['wishes' => [$withoutAttendance, $nullAttendance]]);
+
+        $this->assertResponseStatusCodeSame(201);
+        $wishes = $this->responseData()['wishes'];
+        self::assertCount(2, $wishes);
+        self::assertNull($wishes[0]['expectedAttendance']);
+        self::assertNull($wishes[1]['expectedAttendance']);
+    }
+
     public function testSubmissionIsRefusedWhenNoCampaignIsOpen(): void
     {
         $this->createCampaign('+2 days', '+5 days', open: false);
         $gym = $this->createSalle('Gymnase');
         $this->signInAssociationMember(['salles']);
 
-        $this->requestJson('POST', self::URI, ['wishes' => [$this->line($gym, 1, '10:00', '11:00')]]);
+        $this->requestJson('POST', self::URI, ['wishes' => [$this->line($gym, 1, 'morning')]]);
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertJsonContains(['code' => 'CAMPAIGN_CLOSED']);
@@ -74,7 +95,7 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         $gym = $this->createSalle('Gymnase');
         $this->signInAssociationMember(['salles']);
 
-        $this->requestJson('POST', self::URI, ['wishes' => [$this->line($gym, 1, '10:00', '11:00')]]);
+        $this->requestJson('POST', self::URI, ['wishes' => [$this->line($gym, 1, 'morning')]]);
 
         $this->assertResponseStatusCodeSame(403);
         $this->assertJsonContains(['code' => 'CAMPAIGN_CLOSED']);
@@ -87,17 +108,31 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         $this->signInAssociationMember(['salles']);
 
         $this->requestJson('POST', self::URI, ['wishes' => [
-            $this->line($gym, 2, '20:00', '18:00'),
-            $this->line($gym, 9, '25:00', '26:00'),
-            $this->line($gym, 3, '10:00', '12:00', attendance: 50),
+            $this->line($gym, 2, 'invalid'),
+            $this->line($gym, 9, 'invalid'),
+            $this->line($gym, 3, 'morning', attendance: 50),
         ]]);
 
         $this->assertResponseStatusCodeSame(422);
         $fields = array_map(static fn (array $error): string => $error['line'].':'.$error['field'], $this->responseData()['errors']);
-        self::assertContains('1:endTime', $fields);
+        self::assertContains('1:periode', $fields);
         self::assertContains('2:dayOfWeek', $fields);
-        self::assertContains('2:startTime', $fields);
+        self::assertContains('2:periode', $fields);
         self::assertContains('3:expectedAttendance', $fields);
+    }
+
+    public function testDifferentPeriodsOfTheSameDayCanBeRequested(): void
+    {
+        $this->createCampaign('-1 day', '+5 days');
+        $gym = $this->createSalle('Gymnase');
+        $this->signInAssociationMember(['salles']);
+
+        $this->requestJson('POST', self::URI, ['wishes' => [
+            $this->line($gym, 2, 'morning'),
+            $this->line($gym, 2, 'afternoon'),
+        ]]);
+
+        $this->assertResponseStatusCodeSame(201);
     }
 
     public function testTwoWishesOfTheSameFileCannotOverlap(): void
@@ -107,12 +142,27 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
         $this->signInAssociationMember(['salles']);
 
         $this->requestJson('POST', self::URI, ['wishes' => [
-            $this->line($gym, 2, '18:00', '20:00'),
-            $this->line($gym, 2, '19:00', '21:00'),
+            $this->line($gym, 2, 'morning'),
+            $this->line($gym, 2, 'morning'),
         ]]);
 
         $this->assertResponseStatusCodeSame(422);
-        $this->assertJsonContains(['errors' => [['line' => 2, 'field' => 'startTime']]]);
+        $this->assertJsonContains(['errors' => [['line' => 2, 'field' => 'periode']]]);
+    }
+
+    public function testFullDayPeriodConflictsWithAnyOtherPeriod(): void
+    {
+        $this->createCampaign('-1 day', '+5 days');
+        $gym = $this->createSalle('Gymnase');
+        $this->signInAssociationMember(['salles']);
+
+        $this->requestJson('POST', self::URI, ['wishes' => [
+            $this->line($gym, 2, 'full_day'),
+            $this->line($gym, 2, 'evening'),
+        ]]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertJsonContains(['errors' => [['line' => 2, 'field' => 'periode']]]);
     }
 
     public function testOnlyAssociationsWithTheRoomsModuleCanSubmit(): void
@@ -159,7 +209,7 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
     /**
      * @return array<string, mixed>
      */
-    private function line(Salle $salle, int $day, string $start, string $end, string $frequency = 'weekly', int $attendance = 20): array
+    private function line(Salle $salle, int $day, string $period, string $frequency = 'weekly', int $attendance = 20): array
     {
         // Un jour invalide (ex. 9) est ramené dans la semaine : la date reste calculable et le
         // jour envoyé tel quel déclenche bien l’erreur attendue, sans boucle infinie.
@@ -173,8 +223,7 @@ final class CampaignWishControllerTest extends ControllerRouteTestCase
             'salleId' => $salle->getId(),
             'startDate' => $startDate->format('Y-m-d'),
             'dayOfWeek' => $day,
-            'startTime' => $start,
-            'endTime' => $end,
+            'periode' => $period,
             'frequency' => $frequency,
             'activity' => 'Entraînement de basket',
             'audience' => 'youth',

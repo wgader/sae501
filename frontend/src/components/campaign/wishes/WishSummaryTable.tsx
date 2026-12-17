@@ -4,11 +4,11 @@ export interface WishSummaryRow {
   key: string | number;
   salle: string;
   day: string;
-  hours: string;
-  frequency: string;
+  period: string;
+  frequency?: string;
   activity: string;
   audience: string;
-  attendance: number;
+  attendance: number | null;
   status?: ReactNode;
   note?: string | null;
 }
@@ -22,7 +22,7 @@ export default function WishSummaryTable({ rows, caption }: { rows: WishSummaryR
         <thead className="bg-paper text-label font-bold uppercase tracking-label text-muted max-md:hidden">
           <tr>
             <th scope="col" className="px-4 py-3">Salle</th>
-            <th scope="col" className="px-4 py-3">Créneau</th>
+            <th scope="col" className="px-4 py-3">Jour / période</th>
             <th scope="col" className="px-4 py-3">Activité</th>
             <th scope="col" className="px-4 py-3">Public</th>
             {rows.some((row) => row.status) && <th scope="col" className="px-4 py-3">Statut</th>}
@@ -33,8 +33,8 @@ export default function WishSummaryTable({ rows, caption }: { rows: WishSummaryR
             <tr key={row.key} className="align-top max-md:grid max-md:gap-1 max-md:p-4">
               <td className="px-4 py-3 font-bold text-ink max-md:p-0">{row.salle}</td>
               <td className="px-4 py-3 text-ink max-md:p-0">
-                {row.day} · {row.hours}
-                <span className="block text-meta text-muted">{row.frequency}</span>
+                {row.day} · {row.period}
+                {row.frequency && <span className="block text-meta text-muted">{row.frequency}</span>}
               </td>
               <td className="px-4 py-3 text-ink max-md:p-0">
                 {row.activity}
@@ -42,7 +42,9 @@ export default function WishSummaryTable({ rows, caption }: { rows: WishSummaryR
               </td>
               <td className="px-4 py-3 text-ink max-md:p-0">
                 {row.audience}
-                <span className="block text-meta text-muted">{row.attendance} pers.</span>
+                <span className="block text-meta text-muted">
+                  {row.attendance === null ? 'Effectif non précisé' : `${row.attendance} pers.`}
+                </span>
               </td>
               {row.status && <td className="px-4 py-3 max-md:p-0 max-md:pt-2">{row.status}</td>}
             </tr>

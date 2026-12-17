@@ -20,7 +20,7 @@ class CampaignWishRepository extends ServiceEntityRepository
     }
 
     /**
-     * Vœux d'une campagne, triés par salle, jour puis heure : l'ordre de lecture de l'arbitrage.
+     * Vœux d'une campagne, triés par salle, jour puis période : l'ordre de lecture de l'arbitrage.
      *
      * @return list<CampaignWish>
      */
@@ -35,7 +35,7 @@ class CampaignWishRepository extends ServiceEntityRepository
             ->setParameter('campaign', $campaign)
             ->orderBy('salle.nom', 'ASC')
             ->addOrderBy('wish.dayOfWeek', 'ASC')
-            ->addOrderBy('wish.startTime', 'ASC')
+            ->addOrderBy('wish.periode', 'ASC')
             ->getQuery()
             ->getResult();
     }

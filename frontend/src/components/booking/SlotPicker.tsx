@@ -1,10 +1,9 @@
 'use client';
 
-import { cva } from 'class-variance-authority';
 import BookingCalendar, { type DayRange } from '@/components/booking/BookingCalendar';
+import BookingPeriodSelector from '@/components/booking/BookingPeriodSelector';
 import { formatLongDay, formatShortDay } from '@/lib/bookingAvailability';
 import {
-  BOOKING_PERIODS,
   EMPTY_PERIOD_SLOT,
   formatBookingPeriod,
   getAvailablePeriods,
@@ -23,18 +22,6 @@ interface SlotPickerProps {
   recurrenceStart?: string | null;
   singleMonth?: boolean;
 }
-
-const periodVariants = cva(
-  'rounded-control border px-3 py-2.5 text-body-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
-  {
-    variants: {
-      selected: {
-        true: 'border-primary bg-primary text-white',
-        false: 'border-line bg-white text-ink hover:border-primary',
-      },
-    },
-  },
-);
 
 /** Choix des jours puis d’une période, limité à ce que la salle et les règles permettent. */
 export default function SlotPicker({
@@ -103,20 +90,11 @@ export default function SlotPicker({
         <legend className="text-label font-bold uppercase tracking-label text-muted">
           Période facultative {slot.startDay ? `· ${formatShortDay(slot.startDay)}` : ''}
         </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {BOOKING_PERIODS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              disabled={!availablePeriods.includes(value)}
-              aria-pressed={slot.period === value}
-              onClick={() => onChange({ ...slot, period: slot.period === value ? null : value })}
-              className={periodVariants({ selected: slot.period === value })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <BookingPeriodSelector
+          selectedPeriod={slot.period}
+          availablePeriods={availablePeriods}
+          onSelect={(period) => onChange({ ...slot, period: slot.period === period ? null : period })}
+        />
         <p className="text-meta text-muted">Le choix de la période est facultatif.</p>
         {slot.period && (
           <p className="text-meta text-muted">

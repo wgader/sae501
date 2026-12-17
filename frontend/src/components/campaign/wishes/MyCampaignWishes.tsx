@@ -20,7 +20,7 @@ export default function MyCampaignWishes({ submissions }: { submissions: Campaig
               key: wish.id,
               salle: wish.salle.nom,
               day: wish.dayLabel,
-              hours: `${wish.startTime} – ${wish.endTime}`,
+              period: wish.periodeLabel,
               frequency: wish.frequencyLabel,
               activity: wish.activity,
               audience: wish.audienceLabel,
