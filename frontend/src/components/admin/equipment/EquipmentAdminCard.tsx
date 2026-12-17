@@ -11,7 +11,6 @@ interface EquipmentAdminCardProps {
   item: Equipment;
   hasBrokenImage: boolean;
   onBrokenImage: (id: number) => void;
-  onAdjust: (item: Equipment) => void;
   onEdit: (item: Equipment) => void;
   onArchive: (item: Equipment) => void;
 }
@@ -30,7 +29,7 @@ const statValueClassName = 'mt-1 text-xl font-black text-ink';
 const statUnitClassName = 'text-meta font-bold text-muted';
 
 /** Fiche d'un équipement du parc : photo, stock, durée d'emprunt et actions de gestion. */
-export default function EquipmentAdminCard({ item, hasBrokenImage, onBrokenImage, onAdjust, onEdit, onArchive }: EquipmentAdminCardProps) {
+export default function EquipmentAdminCard({ item, hasBrokenImage, onBrokenImage, onEdit, onArchive }: EquipmentAdminCardProps) {
   const { labelOf } = useEquipmentCategories();
   const imageUrl = getMediaUrl(item.imagePath);
 
@@ -81,10 +80,7 @@ export default function EquipmentAdminCard({ item, hasBrokenImage, onBrokenImage
         </dl>
       </div>
 
-      <footer className="grid grid-cols-3 gap-2 border-t border-line p-4">
-        <Button variant="secondary" size="sm" className="px-2" onClick={() => onAdjust(item)}>
-          Ajuster
-        </Button>
+      <footer className="grid grid-cols-2 gap-2 border-t border-line p-4">
         <Button size="sm" className="px-2" onClick={() => onEdit(item)}>
           Modifier
         </Button>

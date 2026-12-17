@@ -79,8 +79,3 @@ export function roomDayKey(date: Date): string {
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
 }
-
-/** Horodatage d'un créneau, identique à l'envoi de la demande pour comparer les mêmes heures. */
-export function roomSlotInstant(day: string, hour: string): string {
-  return `${day}T${hour}:00+01:00`;
-}

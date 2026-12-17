@@ -33,7 +33,9 @@ final class EquipmentReservationPdfController extends AbstractController
         Request $request,
     ): Response {
         $isMunicipalAgent = $this->isGranted('ROLE_ADMIN') || $this->isGranted('ROLE_GESTION_MATERIEL');
-        $isOwner = $user->getAssociation()?->getId() === $reservation->getAssociation()?->getId();
+        // Deux associations absentes (null === null) ne doivent jamais donner accès au dossier.
+        $userAssociationId = $user->getAssociation()?->getId();
+        $isOwner = null !== $userAssociationId && $userAssociationId === $reservation->getAssociation()?->getId();
         $provisional = $request->query->getBoolean('provisional');
 
         if (!$isMunicipalAgent && !$isOwner) {

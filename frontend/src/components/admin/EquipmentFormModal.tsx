@@ -1,15 +1,18 @@
 'use client';
 
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import Image from 'next/image';
 import {
   ApiError,
+  checkEquipmentStock,
   createAdminEquipment,
   Equipment,
   getEquipmentSettings,
+  getEquipmentStockAdjustments,
   getMediaUrl,
   updateAdminEquipment,
 } from '@/lib/api';
+import type { StockAdjustment, StockCheckResult } from '@/lib/api/types';
 import { useEquipmentCategories } from '@/hooks/useEquipmentCategories';
 import { logger } from '@/lib/logger';
 
@@ -43,6 +46,15 @@ export default function EquipmentFormModal({
   const [description, setDescription] = useState(editingItem?.description ?? '');
   const [instructions, setInstructions] = useState(editingItem?.consignesUtilisation ?? '');
   const [stock, setStock] = useState<number | ''>(editingItem?.stockTotal ?? DEFAULT_STOCK);
+  const [reason, setReason] = useState('Entrée de stock');
+  const [checkingStock, setCheckingStock] = useState(false);
+  const [stockConflict, setStockConflict] = useState<StockCheckResult | null>(null);
+  const [forceConfirm, setForceConfirm] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [history, setHistory] = useState<StockAdjustment[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyVisible, setHistoryVisible] = useState(false);
+  const stockCheckSequence = useRef(0);
   const [maxDays, setMaxDays] = useState<number | ''>(editingItem?.maxConsecutiveDays ?? DEFAULT_MAX_DAYS);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -79,19 +91,91 @@ export default function EquipmentFormModal({
     setPhotoPreview(file ? URL.createObjectURL(file) : null);
   };
 
+  const handleStockChange = async (value: string) => {
+    const sequence = ++stockCheckSequence.current;
+    const nextStock = value === '' ? '' : Number(value);
+    setStock(nextStock);
+    setStockConflict(null);
+    setForceConfirm(false);
+    setStockError(null);
+    setErrors((current) => {
+      const remaining = { ...current };
+      delete remaining.stockTotal;
+      return remaining;
+    });
+
+    if (
+      !editingItem ||
+      nextStock === '' ||
+      !Number.isInteger(nextStock) ||
+      nextStock < 0 ||
+      nextStock >= editingItem.stockTotal
+    ) {
+      setCheckingStock(false);
+      return;
+    }
+
+    setCheckingStock(true);
+    try {
+      const result = await checkEquipmentStock(editingItem.id, nextStock);
+      if (sequence === stockCheckSequence.current) {
+        setStockConflict(result.hasConflict ? result : null);
+      }
+    } catch (checkError) {
+      logger.error('Erreur lors de la vérification de stock:', checkError);
+      if (sequence === stockCheckSequence.current) {
+        setStockError('La vérification des réservations a échoué. Réessayez avant de valider.');
+      }
+    } finally {
+      if (sequence === stockCheckSequence.current) setCheckingStock(false);
+    }
+  };
+
+  const handleHistoryToggle = async () => {
+    if (!editingItem) return;
+    if (historyVisible) {
+      setHistoryVisible(false);
+      return;
+    }
+
+    setHistoryVisible(true);
+    if (history.length > 0) return;
+
+    setHistoryLoading(true);
+    setStockError(null);
+    try {
+      setHistory(await getEquipmentStockAdjustments(editingItem.id));
+    } catch (historyError) {
+      logger.error('Erreur lors du chargement de l’historique de stock:', historyError);
+      setStockError('Impossible de charger l’historique des ajustements.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const stockChanged = editingItem !== null && stock !== editingItem.stockTotal;
+
   if (!isOpen) return null;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (checkingStock) return;
 
     const validationErrors: Record<string, string> = {};
     if (!designation.trim()) validationErrors.designation = 'La désignation est obligatoire.';
     if (!category) validationErrors.categorie = 'La catégorie est obligatoire.';
     if (
-      !editingItem &&
-      (stock === '' || Number(stock) <= 0 || !Number.isInteger(Number(stock)))
+      stock === '' ||
+      !Number.isInteger(Number(stock)) ||
+      Number(stock) < (editingItem ? 0 : 1)
     ) {
-      validationErrors.stockTotal = 'Le stock initial doit être un entier strictement supérieur à zéro.';
+      validationErrors.stockTotal = editingItem
+        ? 'Le stock doit être un entier positif ou nul.'
+        : 'Le stock initial doit être un entier strictement supérieur à zéro.';
+    }
+
+    if (stockConflict?.hasConflict && !forceConfirm) {
+      validationErrors.stockTotal = 'Confirmez explicitement la réduction de stock malgré les réservations affichées.';
     }
 
     if (maxDays === '' || !Number.isInteger(maxDays) || maxDays < 1 || maxDays > MAX_DAYS_LIMIT) {
@@ -113,7 +197,13 @@ export default function EquipmentFormModal({
       if (reference.trim()) formData.append('referenceInterne', reference.trim());
       if (description.trim()) formData.append('description', description.trim());
       if (instructions.trim()) formData.append('consignesUtilisation', instructions.trim());
-      if (!editingItem) formData.append('stockTotal', String(stock));
+      if (!editingItem || stockChanged) {
+        formData.append('stockTotal', String(stock));
+      }
+      if (stockChanged) {
+        formData.append('reason', reason);
+        formData.append('force', String(forceConfirm));
+      }
       formData.append('maxConsecutiveDays', String(maxDays));
       if (photo) formData.append('photo', photo);
 
@@ -123,7 +213,16 @@ export default function EquipmentFormModal({
 
       onSaved(saved, editingItem !== null);
     } catch (error) {
-      if (error instanceof ApiError && isValidationErrorData(error.data)) {
+      if (error instanceof ApiError && error.status === 409 && editingItem && stockChanged) {
+        setForceConfirm(false);
+        try {
+          setStockConflict(await checkEquipmentStock(editingItem.id, Number(stock)));
+          setStockError(error.message);
+        } catch (checkError) {
+          logger.error('Erreur lors de la vérification de stock après conflit:', checkError);
+          setStockError(`${error.message} La vérification des réservations a échoué.`);
+        }
+      } else if (error instanceof ApiError && isValidationErrorData(error.data)) {
         setErrors(error.data.errors);
       } else {
         onError(error instanceof Error ? error.message : 'Erreur lors de l’enregistrement.');
@@ -229,24 +328,128 @@ export default function EquipmentFormModal({
             {errors.maxConsecutiveDays && <p className="mt-1 text-xs text-danger">{errors.maxConsecutiveDays}</p>}
           </div>
 
-          {!editingItem && (
+          <div>
+            <label htmlFor="equipment-stock" className="block text-xs font-bold uppercase tracking-wider text-muted">
+              {editingItem ? 'Stock total communal' : 'Stock initial communal'}{' '}
+              <span className="text-danger">*{editingItem ? ' (≥ 0)' : ' (> 0)'}</span>
+            </label>
+            <input
+              id="equipment-stock"
+              type="number"
+              min={editingItem ? '0' : '1'}
+              step="1"
+              required
+              value={stock}
+              disabled={checkingStock || submitting}
+              onChange={(event) => void handleStockChange(event.target.value)}
+              className="mt-1.5 w-full rounded-control border border-line bg-paper px-3.5 py-2 text-sm text-ink focus:border-primary focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            {errors.stockTotal && <p className="mt-1 text-xs text-danger">{errors.stockTotal}</p>}
+            {checkingStock && (
+              <p className="mt-1 text-xs text-muted" role="status">
+                Vérification de cohérence avec les réservations...
+              </p>
+            )}
+          </div>
+          {editingItem && (
             <div>
-              <label htmlFor="equipment-stock" className="block text-xs font-bold uppercase tracking-wider text-muted">
-                Stock initial communal <span className="text-danger">* (&gt; 0)</span>
-              </label>
-              <input
-                id="equipment-stock"
-                type="number"
-                min="1"
-                step="1"
-                required
-                value={stock}
-                onChange={(event) => setStock(event.target.value === '' ? '' : Number(event.target.value))}
-                className="mt-1.5 w-full rounded-control border border-line bg-paper px-3.5 py-2 text-sm text-ink focus:border-primary focus:bg-white focus:outline-none"
-              />
-              {errors.stockTotal && <p className="mt-1 text-xs text-danger">{errors.stockTotal}</p>}
+              <button
+                type="button"
+                onClick={() => void handleHistoryToggle()}
+                className="text-xs font-bold text-primary underline-offset-2 hover:underline"
+              >
+                {historyVisible ? 'Masquer l’historique' : 'Afficher l’historique des ajustements'}
+              </button>
+              {historyVisible && (
+                <div className="mt-3 rounded-control border border-line bg-paper p-3">
+                  {historyLoading ? (
+                    <p className="text-xs text-muted" role="status">Chargement de l’historique...</p>
+                  ) : history.length === 0 ? (
+                    <p className="text-xs text-muted">Aucun ajustement enregistré.</p>
+                  ) : (
+                    <ol className="space-y-2">
+                      {history.map((adjustment) => (
+                        <li key={adjustment.id} className="border-b border-line pb-2 text-xs last:border-0 last:pb-0">
+                          <p className="font-bold text-ink">
+                            {adjustment.previousStock} → {adjustment.newStock} unités · {adjustment.reason}
+                          </p>
+                          <p className="text-muted">
+                            {new Date(adjustment.createdAt).toLocaleString('fr-FR')} ·{' '}
+                            {adjustment.agent.prenom} {adjustment.agent.nom}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
             </div>
           )}
+          {editingItem && stockChanged && (
+            <div>
+              <label htmlFor="stock-adjustment-reason" className="block text-xs font-bold uppercase tracking-wider text-muted">
+                Motif de l&apos;ajustement
+              </label>
+              <select
+                id="stock-adjustment-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                className="mt-1.5 w-full rounded-control border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-primary focus:bg-white focus:outline-none"
+              >
+                <option value="Entrée de stock">Entrée de stock (nouvel achat communal)</option>
+                <option value="Casse">Casse constatée</option>
+                <option value="Perte">Perte / Vol</option>
+                <option value="Maintenance">Maintenance / Réparation temporaire</option>
+                <option value="Autre">Autre ajustement d&apos;inventaire</option>
+              </select>
+            </div>
+          )}
+
+          {stockConflict?.hasConflict && (
+            <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-4 text-xs text-danger">
+              <div className="flex items-center gap-2 text-sm font-black">
+                <span aria-hidden="true">⚠</span>
+                Avertissement de surbooking
+              </div>
+              <p className="leading-relaxed">
+                Le stock demandé ({stock}) est inférieur aux réservations fermes validées
+                (jusqu&apos;à {stockConflict.maxBooked} unités réservées).
+              </p>
+              <div className="space-y-1 rounded-lg bg-white/70 p-2 text-meta">
+                <p className="font-bold text-ink">Réservations compromises :</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {stockConflict.conflictingReservations.map((reservation) => (
+                    <li key={reservation.id}>
+                      <strong>{reservation.association}</strong> : {reservation.motif} (
+                      {reservation.quantite} unités demandées du{' '}
+                      {new Date(reservation.dateRetrait).toLocaleDateString('fr-FR')} au{' '}
+                      {new Date(reservation.dateRestitution).toLocaleDateString('fr-FR')})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <label className="flex cursor-pointer items-start gap-2 pt-2 font-bold text-ink">
+                <input
+                  type="checkbox"
+                  checked={forceConfirm}
+                  onChange={(event) => {
+                    setForceConfirm(event.target.checked);
+                    if (event.target.checked) {
+                      setStockError(null);
+                      setErrors((current) => {
+                        const remaining = { ...current };
+                        delete remaining.stockTotal;
+                        return remaining;
+                      });
+                    }
+                  }}
+                  className="mt-0.5 h-4 w-4 rounded border-red-300 text-danger focus:ring-red-400"
+                />
+                <span>Je confirme explicitement cet ajustement malgré le risque de surbooking.</span>
+              </label>
+            </div>
+          )}
+          {stockError && <p className="text-xs font-semibold text-danger" role="alert">{stockError}</p>}
 
           <div>
             <label htmlFor="equipment-description" className="block text-xs font-bold uppercase tracking-wider text-muted">
@@ -328,7 +531,7 @@ export default function EquipmentFormModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || checkingStock}
               className="rounded-xl bg-primary px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               {submitting

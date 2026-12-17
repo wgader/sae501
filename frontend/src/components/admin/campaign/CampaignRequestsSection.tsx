@@ -15,6 +15,8 @@ import SlotFormDialog, { type SlotFormSubmit } from '@/components/admin/campaign
 import type { CampaignRequestActions } from '@/hooks/useCampaignRequests';
 import { applyRequestFilters, competitorNames, countRequestsByStatus } from '@/lib/roomRequestFilters';
 import type { CampaignRequest } from '@/lib/api/types';
+import { downloadRoomReservationDossierPdf } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 interface Option {
   id: number;
@@ -70,6 +72,7 @@ export default function CampaignRequestsSection({
   const [reasonDialog, setReasonDialog] = useState<ReasonDialogState>(null);
   const [slotDialog, setSlotDialog] = useState<SlotDialogState>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [exportingPdfId, setExportingPdfId] = useState<number | null>(null);
 
   const counts = countRequestsByStatus(requests);
   const selected = requests.find((request) => request.id === selectedId) ?? null;
@@ -115,6 +118,19 @@ export default function CampaignRequestsSection({
       onFeedback(`${notified} associations prévenues : leurs demandes seront départagées en réunion.`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Les associations n’ont pas pu être prévenues.');
+    }
+  };
+
+  const exportPdf = async (request: CampaignRequest) => {
+    setActionError(null);
+    setExportingPdfId(request.id);
+    try {
+      await downloadRoomReservationDossierPdf(request.id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la demande de salle impossible', requestError);
+      setActionError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setExportingPdfId(null);
     }
   };
 
@@ -220,6 +236,8 @@ export default function CampaignRequestsSection({
           onReschedule={openReschedule}
           onRefuse={openReason('refuse')}
           onCancel={openReason('cancel')}
+          onExportPdf={exportPdf}
+          exportingPdfId={exportingPdfId}
           onNotifyConflict={(request) => void notifyConflict(request)}
         />
       )}
@@ -239,6 +257,8 @@ export default function CampaignRequestsSection({
             onReschedule={openReschedule}
             onRefuse={openReason('refuse')}
             onCancel={openReason('cancel')}
+            onExportPdf={exportPdf}
+            isExportingPdf={exportingPdfId === selected.id}
             onNotifyConflict={(request) => void notifyConflict(request)}
           />
         )}

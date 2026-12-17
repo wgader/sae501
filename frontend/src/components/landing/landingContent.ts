@@ -10,11 +10,13 @@ export const LANDING_ANCHORS = {
 
 export const LANDING_FAQ_LIMIT = 6;
 
+/** Les ancres pointent vers « / » pour fonctionner aussi depuis les autres pages publiques. */
 export const LANDING_NAV: ReadonlyArray<{ href: string; label: string }> = [
-  { href: `#${LANDING_ANCHORS.modules}`, label: 'Modules' },
-  { href: `#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
-  { href: `#${LANDING_ANCHORS.team}`, label: 'Équipe' },
-  { href: `#${LANDING_ANCHORS.faq}`, label: 'Questions' },
+  { href: `/#${LANDING_ANCHORS.modules}`, label: 'Modules' },
+  { href: `/#${LANDING_ANCHORS.steps}`, label: 'Fonctionnement' },
+  { href: `/#${LANDING_ANCHORS.team}`, label: 'Équipe' },
+  { href: `/#${LANDING_ANCHORS.faq}`, label: 'Questions' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 export type ModuleId = 'grants' | 'rooms' | 'equipment' | 'events';
@@ -111,4 +113,31 @@ export const LANDING_TEAM: ReadonlyArray<TeamMember> = [
   { name: 'Suzanne Kamara', roles: ['Scrum master', 'Designer UX'], photo: '/assets/equipe/suzanne-kamara.webp', tone: 'rooms' },
   { name: 'Vivien Pain', roles: ['Développeur front-end'], photo: '/assets/equipe/vivien-pain.webp', tone: 'equipment' },
   { name: 'Wahel Gader', roles: ['Développeur back-end', 'DevOps'], photo: '/assets/equipe/wahel-gader.webp', tone: 'events' },
+];
+
+export interface LandingStudentGroup {
+  title: string;
+  /** Vide tant que les noms ne sont pas connus : le groupe s'affiche alors « à venir ». */
+  names: ReadonlyArray<string>;
+}
+
+/** Étudiants qui ont contribué au projet, en plus de l'équipe de développement. */
+export const LANDING_STUDENT_GROUPS: ReadonlyArray<LandingStudentGroup> = [
+  {
+    title: 'Étudiant·es en BUT MMI',
+    names: [
+      'Céléna Hujol-Ca',
+      'Addem Zbalah',
+      'Jean Paugnat-Ca',
+      'Ethan Lochis',
+      'Alina Mishcherikova',
+      'Huzeyfe Cakir',
+      'Malo Reich',
+      'Anna Viroulaud',
+    ],
+  },
+  {
+    title: 'Étudiant·es en Master Manager de la Stratégie Marketing',
+    names: [],
+  },
 ];

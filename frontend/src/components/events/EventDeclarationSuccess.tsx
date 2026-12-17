@@ -1,5 +1,10 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
-import type { ExternalEvent } from '@/lib/api';
+import Button from '@/components/ui/Button';
+import { downloadExternalEventDossierPdf, type ExternalEvent } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 interface EventDeclarationSuccessProps {
   event: ExternalEvent;
@@ -7,6 +12,22 @@ interface EventDeclarationSuccessProps {
 }
 
 export default function EventDeclarationSuccess({ event, onReset }: EventDeclarationSuccessProps) {
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function exportPdf() {
+    setIsExportingPdf(true);
+    setError(null);
+    try {
+      await downloadExternalEventDossierPdf(event.id);
+    } catch (requestError: unknown) {
+      logger.error('Export PDF de la déclaration impossible', requestError);
+      setError(requestError instanceof Error ? requestError.message : 'Impossible d’exporter le dossier en PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   return (
     <section aria-labelledby="confirmation-heading" className="mt-6 rounded-card border border-emerald-200 bg-white p-6 shadow-xs sm:p-10">
       <div className="text-center">
@@ -22,9 +43,15 @@ export default function EventDeclarationSuccess({ event, onReset }: EventDeclara
         <div><dt className="text-xs text-muted">Date & horaires</dt><dd className="font-medium text-ink">Du {new Date(event.start_date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}<br />au {new Date(event.end_time).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</dd></div>
         <div><dt className="text-xs text-muted">Pièces jointes</dt><dd className="font-semibold text-ink">{event.files?.length ? `${event.files.length} document(s) téléversé(s)` : 'Aucun document téléversé'}</dd></div>
       </dl>
+      {error && <p role="alert" className="mt-4 rounded-soft bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">{error}</p>}
       <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-line pt-6 sm:flex-row">
         <button type="button" onClick={onReset} className="w-full rounded-control border border-line bg-white px-6 py-3 text-xs font-bold uppercase tracking-widest text-ink hover:bg-paper sm:w-auto">Déclarer un autre événement</button>
-        <Link href="/historique" className="inline-flex w-full items-center justify-center rounded-control bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-white hover:opacity-90 sm:w-auto">Suivre mes démarches</Link>
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Button variant="secondary" isLoading={isExportingPdf} onClick={() => void exportPdf()}>
+            Exporter en PDF
+          </Button>
+          <Link href="/historique" className="inline-flex w-full items-center justify-center rounded-control bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-white hover:opacity-90 sm:w-auto">Suivre mes démarches</Link>
+        </div>
       </div>
     </section>
   );

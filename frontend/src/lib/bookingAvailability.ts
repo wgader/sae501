@@ -1,5 +1,5 @@
 import { addDays } from '@/lib/campaignPlanning';
-import type { OccupiedSlot, RoomBookingRules } from '@/lib/api/types';
+import type { RoomBookingRules } from '@/lib/api/types';
 import { roomDayKey } from '@/lib/roomFilters';
 
 /** Créneau occupé, en heure locale : « 2026-12-15T09:00 ». */
@@ -50,11 +50,6 @@ export function toMinutes(time: string): number {
 
 export function toTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-/** L'API renvoie l'heure locale de la salle : seule la partie date et heure est comparée. */
-export function toBusyIntervals(slots: OccupiedSlot[]): BusyInterval[] {
-  return slots.map((slot) => ({ start: slot.start.slice(0, 16), end: slot.end.slice(0, 16) }));
 }
 
 /** Plages occupées d'un jour, en minutes, fusionnées et limitées aux heures d'ouverture. */
@@ -206,10 +201,6 @@ export function normalizeSlot(slot: SlotSelection, context: AvailabilityContext)
   return { ...withStart, endTime };
 }
 
-export function isSlotComplete(slot: SlotSelection): slot is { startDay: string; endDay: string; startTime: string; endTime: string } {
-  return Boolean(slot.startDay && slot.endDay && slot.startTime && slot.endTime);
-}
-
 function dayDate(day: string): Date {
   return new Date(`${day}T12:00:00`);
 }
@@ -229,26 +220,4 @@ export function formatLongDay(day: string): string {
 
 export function formatTime(time: string): string {
   return time.replace(':', 'h');
-}
-
-/** Résumé d'une sélection complète : « mar. 15 déc. · 09h00 – 12h00 ». */
-export function formatSlotSummary(slot: { startDay: string; endDay: string; startTime: string; endTime: string }): string {
-  if (slot.startDay === slot.endDay) {
-    return `${formatShortDay(slot.startDay)} · ${formatTime(slot.startTime)} – ${formatTime(slot.endTime)}`;
-  }
-  return `${formatShortDay(slot.startDay)} ${formatTime(slot.startTime)} → ${formatShortDay(slot.endDay)} ${formatTime(slot.endTime)}`;
-}
-
-export function countDays(startDay: string, endDay: string): number {
-  return Math.round((dayDate(endDay).getTime() - dayDate(startDay).getTime()) / 86_400_000) + 1;
-}
-
-/** « 3 h », « 1 h 30 », ou « 2 jours » sur plusieurs jours. */
-export function formatDuration(slot: { startDay: string; endDay: string; startTime: string; endTime: string }): string {
-  if (slot.startDay !== slot.endDay) return `${countDays(slot.startDay, slot.endDay)} jours`;
-
-  const minutes = toMinutes(slot.endTime) - toMinutes(slot.startTime);
-  const rest = minutes % 60;
-  if (minutes < 60) return `${minutes} min`;
-  return rest === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${String(rest).padStart(2, '0')}`;
 }

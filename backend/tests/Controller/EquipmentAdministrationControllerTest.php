@@ -3,7 +3,10 @@
 namespace App\Tests\Controller;
 
 use App\DataFixtures\ControllerIntegrationFixtures;
+use App\Entity\Association;
 use App\Entity\Materiel;
+use App\Entity\ReservationMateriel;
+use App\Entity\ReservationMaterielLigne;
 use App\Tests\Fixtures\UploadFixtures;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -126,6 +129,59 @@ final class EquipmentAdministrationControllerTest extends ControllerRouteTestCas
         $this->assertJsonContains(['errors' => ['photo' => 'Le fichier doit être une image JPEG, PNG ou WebP.']]);
         self::assertSame(0, $this->em->getRepository(Materiel::class)->count(['designation' => 'Barnum 3x3']));
         self::assertDirectoryDoesNotExist($this->publicUploadDirectory().'/equipment');
+    }
+
+    public function testRejectedStockReductionDoesNotReplaceTheEquipmentPhoto(): void
+    {
+        $fixtures = new UploadFixtures();
+        (new Filesystem())->remove($this->publicUploadDirectory());
+        $directory = $this->publicUploadDirectory().'/equipment';
+        self::assertTrue(mkdir($directory, 0755, true));
+        $oldImagePath = '/uploads/equipment/old-image.png';
+        file_put_contents($directory.'/old-image.png', 'old image');
+
+        $association = (new Association())
+            ->setNom('Association de test')
+            ->setStatut('VALIDATED');
+        $equipment = (new Materiel())
+            ->setDesignation('Barnum 3x3')
+            ->setCategorie('mobilier')
+            ->setStockTotal(1)
+            ->setImagePath($oldImagePath);
+        $reservation = (new ReservationMateriel())
+            ->setAssociation($association)
+            ->setMotifEvenement('Réservation future')
+            ->setDateRetrait(new \DateTimeImmutable('+10 days'))
+            ->setDateRestitution(new \DateTimeImmutable('+11 days'))
+            ->setStatut('Validée');
+        $reservation->addLigne(
+            (new ReservationMaterielLigne())
+                ->setMateriel($equipment)
+                ->setQuantite(2),
+        );
+        $this->em->persist($association);
+        $this->em->persist($equipment);
+        $this->em->persist($reservation);
+        $this->em->flush();
+        $this->authenticateAsAdmin();
+
+        try {
+            $this->client->request(
+                'POST',
+                '/api/admin/equipment/'.$equipment->getId(),
+                ['stockTotal' => '1', 'reason' => 'Casse'],
+                ['photo' => $fixtures->png('new-barnum.png')],
+            );
+
+            $this->assertResponseStatusCodeSame(409);
+            $this->em->refresh($equipment);
+            self::assertSame($oldImagePath, $equipment->getImagePath());
+            self::assertFileExists($directory.'/old-image.png');
+            self::assertCount(1, glob($directory.'/*') ?: []);
+        } finally {
+            $fixtures->remove();
+            (new Filesystem())->remove($this->publicUploadDirectory());
+        }
     }
 
     /**

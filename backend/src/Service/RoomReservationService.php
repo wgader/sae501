@@ -63,8 +63,8 @@ final class RoomReservationService
         $campaign = $this->resolveCampaign($dateDebut, $dateFin, $forCampaign);
         $isOneOff = null === $campaign;
         if ($isOneOff) {
-            if (!ReservationPeriod::isValid($period)) {
-                throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+            if (null !== $period && !ReservationPeriod::isValid($period)) {
+                throw new \InvalidArgumentException('La période de réservation est invalide.');
             }
 
             $dateDebut = $dateDebut->setTime(0, 0);
@@ -316,8 +316,8 @@ final class RoomReservationService
         }
 
         if ($isOneOff) {
-            if (!ReservationPeriod::isValid($period)) {
-                throw new \InvalidArgumentException('La période de réservation est obligatoire et invalide.');
+            if (null !== $period && !ReservationPeriod::isValid($period)) {
+                throw new \InvalidArgumentException('La période de réservation est invalide.');
             }
 
             return;

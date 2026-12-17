@@ -201,7 +201,7 @@ final class RoomReservationControllerTest extends WebTestCase
         $this->assertResponseStatusCodeSame(400);
     }
 
-    public function testCreateReservationRequiresAValidPeriod(): void
+    public function testCreateReservationRejectsAnInvalidPeriod(): void
     {
         [$user] = $this->createAssociationAndUser('Asso Danse');
         $salle = $this->createSalle('Salle C');
@@ -214,6 +214,22 @@ final class RoomReservationControllerTest extends WebTestCase
             'periode' => 'night',
         ]);
         $this->assertResponseStatusCodeSame(400);
+    }
+
+    public function testCreateReservationCanBeSubmittedWithoutAPeriod(): void
+    {
+        [$user] = $this->createAssociationAndUser('Asso Danse');
+        $salle = $this->createSalle('Salle C');
+
+        $this->requestWithAuth($user, 'POST', '/api/rooms/reservations', [
+            'salleId' => $salle->getId(),
+            'motifEvenement' => 'Répétition',
+            'dateDebut' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d').'T00:00:00+01:00',
+            'dateFin' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d').'T23:59:59+01:00',
+        ]);
+
+        $this->assertResponseStatusCodeSame(201);
+        self::assertNull($this->responseData()['periode']);
     }
 
     public function testOneOffReservationDoesNotRequireRoomOpeningHours(): void
@@ -483,7 +499,8 @@ final class RoomReservationControllerTest extends WebTestCase
     {
         [$user] = $this->createAssociationAndUser('Club Week-end');
         $salle = $this->createSalle('Salle');
-        $first = new \DateTimeImmutable('2026-12-07');
+        // Un lundi à venir : le test ne doit pas dépendre de la date du jour.
+        $first = new \DateTimeImmutable('monday next week');
 
         $this->postRange($user, $salle, $first->format('Y-m-d').'T09:00:00', $first->modify('+3 days')->format('Y-m-d').'T18:00:00');
         $this->assertResponseStatusCodeSame(400);

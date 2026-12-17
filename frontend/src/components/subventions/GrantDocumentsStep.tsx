@@ -9,9 +9,10 @@ interface GrantDocumentsStepProps {
   error: string;
   isUploading: boolean;
   isSubmitting: boolean;
+  saveBankDetailsToProfile: boolean;
   onUpload: (file: File, documentType: string) => Promise<boolean>;
+  onSaveBankDetailsToProfileChange: (checked: boolean) => void;
   onEdit: () => void;
-  onBack: () => void;
   /** Quitte le dossier en le laissant en brouillon (les pièces sont déjà enregistrées). */
   onSaveDraft: () => void;
   onSubmit: () => void;
@@ -23,9 +24,10 @@ export default function GrantDocumentsStep({
   error,
   isUploading,
   isSubmitting,
+  saveBankDetailsToProfile,
   onUpload,
+  onSaveBankDetailsToProfileChange,
   onEdit,
-  onBack,
   onSaveDraft,
   onSubmit,
 }: GrantDocumentsStepProps) {
@@ -85,10 +87,19 @@ export default function GrantDocumentsStep({
             ? 'Une fois transmis, le dossier passe « En attente » et ne peut plus être modifié. Vous serez prévenu par e-mail de la décision.'
             : 'Ajoutez au moins une pièce justificative, par exemple le formulaire Cerfa complété, pour pouvoir transmettre le dossier.'}
         </p>
+        <label className="mt-4 flex items-start gap-3 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={saveBankDetailsToProfile}
+            onChange={(event) => onSaveBankDetailsToProfileChange(event.target.checked)}
+            disabled={isSubmitting}
+            className="mt-1 accent-primary"
+          />
+          <span>Mémoriser ces coordonnées sur le profil de l’association pour ses prochaines demandes.</span>
+        </label>
       </section>
 
       <footer className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:flex-wrap sm:justify-between">
-        <Button variant="ghost" onClick={onBack} className="w-full sm:w-auto">Mes demandes</Button>
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button variant="secondary" onClick={onEdit} disabled={isSubmitting} className="w-full sm:w-auto">Modifier la demande</Button>
           <Button variant="secondary" onClick={onSaveDraft} disabled={isSubmitting || isUploading} className="w-full sm:w-auto">Enregistrer le brouillon</Button>

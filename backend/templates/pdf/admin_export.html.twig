@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Export des demandes — Mairie de Feytiat</title>
+    <style>
+        body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #1f2937; }
+        h1 { font-size: 16px; margin: 0 0 4px; color: #111827; }
+        .meta { font-size: 9px; color: #4b5563; margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #d1d5db; padding: 5px 6px; text-align: left; vertical-align: top; }
+        th { background-color: #f3f4f6; font-weight: bold; font-size: 9px; text-transform: uppercase; }
+        tr:nth-child(even) td { background-color: #f9fafb; }
+        .empty { padding: 16px; text-align: center; color: #6b7280; border: 1px solid #d1d5db; }
+    </style>
+</head>
+<body>
+    <h1>Export des demandes — Ville de Feytiat</h1>
+    <p class="meta">
+        Généré le {{ generatedAt }}
+        {% if from or to %} · Période : {{ from ?? '...' }} au {{ to ?? '...' }}{% endif %}
+        {% if status %} · Statut : {{ status }}{% endif %}
+        · {{ rows|length }} ligne(s)
+    </p>
+
+    {% if rows is empty %}
+        <p class="empty">Aucune demande ne correspond aux filtres sélectionnés.</p>
+    {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>ID</th>
+                    <th>Association</th>
+                    <th>Objet</th>
+                    <th>Détail</th>
+                    <th>Début</th>
+                    <th>Fin</th>
+                    <th>Montant</th>
+                    <th>Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td>{{ row.module }}</td>
+                        <td>{{ row.id }}</td>
+                        <td>{{ row.association }}</td>
+                        <td>{{ row.objet }}</td>
+                        <td>{{ row.detail }}</td>
+                        <td>{{ row.dateDebut }}</td>
+                        <td>{{ row.dateFin }}</td>
+                        <td>{{ row.montant }}</td>
+                        <td>{{ row.statut }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</body>
+</html>
