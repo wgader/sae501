@@ -84,29 +84,45 @@ export type AdminExportModule =
   | 'grant_requests'
   | 'external_events';
 
+export type AdminExportStatus =
+  | 'En attente de validation par la mairie'
+  | 'En attente'
+  | 'En cours de traitement'
+  | 'Complément requis'
+  | 'Validée'
+  | 'Refusée'
+  | 'Clôturée'
+  | 'Annulée'
+  | 'Matériel restitué'
+  | 'Brouillon'
+  | 'PENDING'
+  | 'WAITING_DOCUMENTS';
+
 export type AdminExportFormat = 'csv' | 'pdf';
 
 export interface AdminExportOptions {
   modules: AdminExportModule[];
+  statuses: Partial<Record<AdminExportModule, AdminExportStatus[]>>;
   from?: string;
   to?: string;
-  status?: string;
   format: AdminExportFormat;
 }
 
 /** Télécharge l'export global des demandes de la plateforme (CSV/Excel ou PDF). */
 export function downloadAdminExport({
   modules,
+  statuses,
   from,
   to,
-  status,
   format,
 }: AdminExportOptions): Promise<void> {
   const params = new URLSearchParams({ format });
   if (modules.length > 0) params.set('modules', modules.join(','));
   if (from) params.set('from', from);
   if (to) params.set('to', to);
-  if (status) params.set('status', status);
+  Object.entries(statuses).forEach(([module, moduleStatuses]) => {
+    moduleStatuses?.forEach((status) => params.append(`statuses[${module}][]`, status));
+  });
 
   const today = new Date().toISOString().slice(0, 10);
   const extension = format === 'pdf' ? 'pdf' : 'csv';

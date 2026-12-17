@@ -13,6 +13,7 @@ final class CampaignService
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly CampaignRepository $repository,
+        private readonly CampaignLaunchedNotifier $campaignLaunchedNotifier,
     ) {
     }
 
@@ -26,6 +27,7 @@ final class CampaignService
         // Ouverture anticipée : les dates saisies restent celles prévues, seul le statut change.
         $campaign->setStatus(Campaign::STATUS_ACTIVE)->touch();
         $this->entityManager->flush();
+        $this->campaignLaunchedNotifier->notify($campaign);
 
         return $campaign;
     }
@@ -60,6 +62,7 @@ final class CampaignService
         $this->assertNoOtherActiveCampaign($campaign);
         $campaign->setClosingAt($closingAt)->setStatus(Campaign::STATUS_ACTIVE)->touch();
         $this->entityManager->flush();
+        $this->campaignLaunchedNotifier->notify($campaign);
 
         return $campaign;
     }
@@ -92,6 +95,7 @@ final class CampaignService
             $this->assertNoOtherActiveCampaign($campaign);
         }
 
+        $wasActive = Campaign::STATUS_ACTIVE === $campaign->getStatus();
         $campaign
             ->setOpeningAt($openingAt)
             ->setClosingAt($closingAt)
@@ -100,6 +104,9 @@ final class CampaignService
             ->setStatus($status)
             ->touch();
         $this->entityManager->flush();
+        if (!$wasActive && Campaign::STATUS_ACTIVE === $campaign->getStatus()) {
+            $this->campaignLaunchedNotifier->notify($campaign);
+        }
 
         return $campaign;
     }
@@ -110,9 +117,11 @@ final class CampaignService
     public function synchronize(\DateTimeImmutable $now): array
     {
         $updated = [];
+        $launched = [];
         foreach ($this->repository->findSynchronizable($now) as $campaign) {
             if (Campaign::STATUS_PROGRAMMED === $campaign->getStatus()) {
                 $campaign->setStatus(Campaign::STATUS_ACTIVE)->touch();
+                $launched[] = $campaign;
             } elseif (Campaign::STATUS_ACTIVE === $campaign->getStatus()) {
                 $campaign->setStatus(Campaign::STATUS_CLOSED)->touch();
             }
@@ -121,6 +130,9 @@ final class CampaignService
 
         if ([] !== $updated) {
             $this->entityManager->flush();
+        }
+        foreach ($launched as $campaign) {
+            $this->campaignLaunchedNotifier->notify($campaign);
         }
 
         return $updated;

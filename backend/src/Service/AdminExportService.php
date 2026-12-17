@@ -38,6 +38,13 @@ final class AdminExportService
         self::MODULE_EXTERNAL_EVENTS,
     ];
 
+    private const MODULE_LABELS = [
+        self::MODULE_BOOKINGS => 'Réservations de salles',
+        self::MODULE_MATERIAL_RESERVATIONS => 'Réservations de matériel',
+        self::MODULE_GRANT_REQUESTS => 'Demandes de subventions',
+        self::MODULE_EXTERNAL_EVENTS => 'Déclarations d’événements',
+    ];
+
     public const FORMAT_CSV = 'csv';
     public const FORMAT_PDF = 'pdf';
     public const FORMATS = [self::FORMAT_CSV, self::FORMAT_PDF];
@@ -55,7 +62,8 @@ final class AdminExportService
     }
 
     /**
-     * @param list<string> $modules
+     * @param list<string>                 $modules
+     * @param array<string, list<string>> $statuses
      */
     public function export(
         array $modules = [],
@@ -63,14 +71,18 @@ final class AdminExportService
         ?\DateTimeImmutable $to = null,
         ?string $status = null,
         string $format = self::FORMAT_CSV,
+        array $statuses = [],
     ): string {
         $selectedModules = $this->normalizeModules($modules);
-        $this->validateParameters($from, $to, $format);
+        $this->validateParameters($from, $to, $format, $selectedModules, $statuses);
 
-        $rows = $this->collectRows($selectedModules, $from, $to, $status);
+        $rows = $this->collectRows($selectedModules, $from, $to, $status, $statuses);
+        if ([] === $rows) {
+            throw new \InvalidArgumentException('Aucune donnée ne correspond aux filtres sélectionnés.');
+        }
 
         if (self::FORMAT_PDF === $format) {
-            return $this->renderPdf($rows, $selectedModules, $from, $to, $status);
+            return $this->renderPdf($rows, $selectedModules, $from, $to, $status, $statuses);
         }
 
         return $this->renderCsv($rows);
@@ -84,7 +96,7 @@ final class AdminExportService
     private function normalizeModules(array $modules): array
     {
         if ([] === $modules) {
-            return self::MODULES;
+            throw new \InvalidArgumentException('Sélectionnez au moins un module à exporter.');
         }
 
         $normalized = [];
@@ -97,22 +109,52 @@ final class AdminExportService
             }
         }
 
+        if (\count($normalized) > 2) {
+            throw new \InvalidArgumentException('Vous pouvez sélectionner deux modules au maximum.');
+        }
+
         return $normalized;
     }
 
-    private function validateParameters(?\DateTimeImmutable $from, ?\DateTimeImmutable $to, string $format): void
-    {
+    /**
+     * @param list<string>                 $modules
+     * @param array<string, list<string>> $statuses
+     */
+    private function validateParameters(
+        ?\DateTimeImmutable $from,
+        ?\DateTimeImmutable $to,
+        string $format,
+        array $modules,
+        array $statuses,
+    ): void {
         if (!\in_array($format, self::FORMATS, true)) {
             throw new \InvalidArgumentException(\sprintf('Format d’export non supporté : %s.', $format));
         }
 
-        if (null !== $from && null !== $to && $from > $to) {
+        if (null === $from || null === $to) {
+            throw new \InvalidArgumentException('Les dates de début et de fin sont obligatoires.');
+        }
+
+        if ($from > $to) {
             throw new \InvalidArgumentException('La date de début doit précéder la date de fin.');
+        }
+
+        foreach ($statuses as $module => $moduleStatuses) {
+            // Le contrôleur a déjà normalisé la requête : on vérifie seulement la cohérence métier.
+            if (!\in_array($module, $modules, true)) {
+                throw new \InvalidArgumentException('La liste des statuts est invalide.');
+            }
+            foreach ($moduleStatuses as $status) {
+                if ('' === trim($status)) {
+                    throw new \InvalidArgumentException('La liste des statuts est invalide.');
+                }
+            }
         }
     }
 
     /**
-     * @param list<string> $modules
+     * @param list<string>                 $modules
+     * @param array<string, list<string>> $statuses
      *
      * @return list<array<string, string>>
      */
@@ -121,14 +163,29 @@ final class AdminExportService
         ?\DateTimeImmutable $from,
         ?\DateTimeImmutable $to,
         ?string $status,
+        array $statuses,
     ): array {
         $rows = [];
         $statusFilter = null !== $status && '' !== trim($status) ? mb_strtolower(trim($status)) : null;
+        $statusFilters = array_map(
+            static fn (array $moduleStatuses): array => array_map(
+                static fn (string $value): string => mb_strtolower(trim($value)),
+                $moduleStatuses,
+            ),
+            $statuses,
+        );
 
         if (\in_array(self::MODULE_BOOKINGS, $modules, true)) {
             foreach ($this->reservationSalleRepository->findAll() as $booking) {
                 $row = $this->mapBooking($booking);
-                if ($this->matchesFilters($row, $booking->getDateDebut(), $from, $to, $statusFilter)) {
+                if ($this->matchesFilters(
+                    $row,
+                    $booking->getDateDebut(),
+                    $from,
+                    $to,
+                    $statusFilter,
+                    $statusFilters[self::MODULE_BOOKINGS] ?? [],
+                )) {
                     $rows[] = $row;
                 }
             }
@@ -137,7 +194,14 @@ final class AdminExportService
         if (\in_array(self::MODULE_MATERIAL_RESERVATIONS, $modules, true)) {
             foreach ($this->reservationMaterielRepository->findAll() as $reservation) {
                 $row = $this->mapMaterialReservation($reservation);
-                if ($this->matchesFilters($row, $reservation->getDateRetrait(), $from, $to, $statusFilter)) {
+                if ($this->matchesFilters(
+                    $row,
+                    $reservation->getDateRetrait(),
+                    $from,
+                    $to,
+                    $statusFilter,
+                    $statusFilters[self::MODULE_MATERIAL_RESERVATIONS] ?? [],
+                )) {
                     $rows[] = $row;
                 }
             }
@@ -146,7 +210,14 @@ final class AdminExportService
         if (\in_array(self::MODULE_GRANT_REQUESTS, $modules, true)) {
             foreach ($this->demandeSubventionRepository->findAll() as $grant) {
                 $row = $this->mapGrantRequest($grant);
-                if ($this->matchesFilters($row, $grant->getDateDebutProjet(), $from, $to, $statusFilter)) {
+                if ($this->matchesFilters(
+                    $row,
+                    $grant->getDateDebutProjet(),
+                    $from,
+                    $to,
+                    $statusFilter,
+                    $statusFilters[self::MODULE_GRANT_REQUESTS] ?? [],
+                )) {
                     $rows[] = $row;
                 }
             }
@@ -158,7 +229,14 @@ final class AdminExportService
                 $row = $this->mapExternalEvent($event, $associationsById);
                 $startDate = $event->getStartDate();
                 $immutableDate = null !== $startDate ? \DateTimeImmutable::createFromInterface($startDate) : null;
-                if ($this->matchesFilters($row, $immutableDate, $from, $to, $statusFilter)) {
+                if ($this->matchesFilters(
+                    $row,
+                    $immutableDate,
+                    $from,
+                    $to,
+                    $statusFilter,
+                    $statusFilters[self::MODULE_EXTERNAL_EVENTS] ?? [],
+                )) {
                     $rows[] = $row;
                 }
             }
@@ -278,13 +356,14 @@ final class AdminExportService
         ?\DateTimeImmutable $from,
         ?\DateTimeImmutable $to,
         ?string $statusFilter,
+        array $statusFilters,
     ): bool {
         if (null !== $statusFilter && !str_contains(mb_strtolower($row['statut']), $statusFilter)) {
             return false;
         }
 
-        if (null === $from && null === $to) {
-            return true;
+        if ([] !== $statusFilters && !\in_array(mb_strtolower($row['statut']), $statusFilters, true)) {
+            return false;
         }
 
         if (null === $referenceDate) {
@@ -369,13 +448,26 @@ final class AdminExportService
         ?\DateTimeImmutable $from,
         ?\DateTimeImmutable $to,
         ?string $status,
+        array $statuses,
     ): string {
+        $statusLabels = [];
+        foreach ($statuses as $module => $moduleStatuses) {
+            if ([] !== $moduleStatuses) {
+                $statusLabels[] = \sprintf(
+                    '%s : %s',
+                    self::MODULE_LABELS[$module],
+                    implode(', ', $moduleStatuses),
+                );
+            }
+        }
+
         $html = $this->twig->render('pdf/admin_export.html.twig', [
             'rows' => $rows,
             'modules' => $modules,
             'from' => $from?->format('d/m/Y'),
             'to' => $to?->format('d/m/Y'),
             'status' => $status,
+            'statuses' => $statusLabels,
             'generatedAt' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('d/m/Y à H:i'),
         ]);
 

@@ -19,7 +19,8 @@
     <p class="meta">
         Généré le {{ generatedAt }}
         {% if from or to %} · Période : {{ from ?? '...' }} au {{ to ?? '...' }}{% endif %}
-        {% if status %} · Statut : {{ status }}{% endif %}
+        {% if statuses is not empty %} · Statuts : {{ statuses|join(', ') }}
+        {% elseif status %} · Statut : {{ status }}{% endif %}
         · {{ rows|length }} ligne(s)
     </p>
 

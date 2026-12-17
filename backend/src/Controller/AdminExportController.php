@@ -23,8 +23,8 @@ final class AdminExportController extends AbstractController
 
     /**
      * Export global des demandes de la plateforme :
-     * ?modules=bookings,material_reservations,grant_requests,external_events
-     * ?from=AAAA-MM-JJ&to=AAAA-MM-JJ&status=...&format=csv|pdf
+     * ?modules=bookings,material_reservations&from=AAAA-MM-JJ&to=AAAA-MM-JJ
+     * &statuses[bookings][]=Validée&format=csv|pdf
      */
     #[Route('', name: 'download', methods: ['GET'])]
     public function download(Request $request): Response
@@ -36,17 +36,35 @@ final class AdminExportController extends AbstractController
 
         $format = strtolower($request->query->getString('format', AdminExportService::FORMAT_CSV));
         $status = $request->query->getString('status', '');
+        $rawStatuses = $request->query->all()['statuses'] ?? [];
 
         try {
+            if (!is_array($rawStatuses)) {
+                throw new \InvalidArgumentException('La liste des statuts est invalide.');
+            }
+            $statuses = [];
+            foreach ($rawStatuses as $module => $moduleStatuses) {
+                if (!is_string($module) || !is_array($moduleStatuses) || !array_is_list($moduleStatuses)) {
+                    throw new \InvalidArgumentException('La liste des statuts est invalide.');
+                }
+                foreach ($moduleStatuses as $rawStatus) {
+                    if (!is_string($rawStatus) || '' === trim($rawStatus)) {
+                        throw new \InvalidArgumentException('La liste des statuts est invalide.');
+                    }
+                    $statuses[$module][] = trim($rawStatus);
+                }
+            }
+
             $from = $this->parseDate($request->query->getString('from', ''), 'from');
             $to = $this->parseDate($request->query->getString('to', ''), 'to');
 
             $content = $this->exportService->export(
-                $modules,
-                $from,
-                $to,
-                '' !== trim($status) ? $status : null,
-                $format,
+                modules: $modules,
+                from: $from,
+                to: $to,
+                status: '' !== trim($status) ? $status : null,
+                format: $format,
+                statuses: $statuses,
             );
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
