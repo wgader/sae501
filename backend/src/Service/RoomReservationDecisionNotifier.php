@@ -92,7 +92,7 @@ final class RoomReservationDecisionNotifier
             $salle->getNom(),
             $reservation->getSlotLabel(),
         );
-        if (self::DECISION_RESCHEDULED === $decision && null !== $previousSlot) {
+        if (self::DECISION_RESCHEDULED === $decision) {
             $summary .= \sprintf(
                 ' Ancien créneau : %s, %s. Nouveau créneau : %s, %s.',
                 $previousSlot['room'],
@@ -121,7 +121,7 @@ final class RoomReservationDecisionNotifier
                 continue;
             }
 
-            if (self::DECISION_RESCHEDULED === $decision && null !== $previousSlot) {
+            if (self::DECISION_RESCHEDULED === $decision) {
                 $hasModifiedEmailRecipient = true;
                 continue;
             }
@@ -152,7 +152,7 @@ final class RoomReservationDecisionNotifier
             }
         }
 
-        if (self::DECISION_RESCHEDULED === $decision && null !== $previousSlot && $hasModifiedEmailRecipient) {
+        if (null !== $previousSlot && $hasModifiedEmailRecipient) {
             try {
                 $this->messageBus->dispatch(new SendModifiedRoomReservationEmailMessage(
                     (int) $reservation->getId(),
