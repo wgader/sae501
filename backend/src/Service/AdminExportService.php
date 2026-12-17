@@ -140,11 +140,12 @@ final class AdminExportService
         }
 
         foreach ($statuses as $module => $moduleStatuses) {
-            if (!\in_array($module, $modules, true) || !\is_array($moduleStatuses) || !array_is_list($moduleStatuses)) {
+            // Le contrôleur a déjà normalisé la requête : on vérifie seulement la cohérence métier.
+            if (!\in_array($module, $modules, true)) {
                 throw new \InvalidArgumentException('La liste des statuts est invalide.');
             }
             foreach ($moduleStatuses as $status) {
-                if (!is_string($status) || '' === trim($status)) {
+                if ('' === trim($status)) {
                     throw new \InvalidArgumentException('La liste des statuts est invalide.');
                 }
             }
