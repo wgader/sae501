@@ -85,6 +85,13 @@ final class CampaignRequestService
         $this->assertSlot($salle, $start, $end, $reservation->getCapaciteAttendue());
         $this->assertNoConflict($salle, $start, $end, $reservation->getId());
 
+        $previousSlot = [
+            'room' => (string) $reservation->getSalle()?->getNom(),
+            'slot' => $reservation->getSlotLabel(),
+        ];
+        $slotChanged = $reservation->getSalle()?->getId() !== $salle->getId()
+            || $reservation->getDateDebut() != $start
+            || $reservation->getDateFin() != $end;
         $reservation
             ->setSalle($salle)
             ->setDateDebut($start)
@@ -95,9 +102,12 @@ final class CampaignRequestService
         return $this->record(
             $reservation,
             $agent,
-            'Demande modifiée et acceptée',
-            \sprintf('Créneau attribué : %s, le %s de %s à %s.', $salle->getNom(), $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi')),
-            RoomReservationDecisionNotifier::DECISION_RESCHEDULED,
+            $slotChanged ? 'Demande modifiée et acceptée' : 'Demande acceptée',
+            $slotChanged
+                ? \sprintf('Créneau modifié : %s, le %s de %s à %s.', $salle->getNom(), $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi'))
+                : \sprintf('Créneau attribué : %s, le %s de %s à %s.', $salle->getNom(), $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi')),
+            $slotChanged ? RoomReservationDecisionNotifier::DECISION_RESCHEDULED : RoomReservationDecisionNotifier::DECISION_ACCEPTED,
+            $slotChanged ? $previousSlot : null,
         );
     }
 
@@ -180,7 +190,17 @@ final class CampaignRequestService
         return $group;
     }
 
-    private function record(ReservationSalle $reservation, User $agent, string $title, string $comment, string $decision): ReservationSalle
+    /**
+     * @param array{room: string, slot: string}|null $previousSlot
+     */
+    private function record(
+        ReservationSalle $reservation,
+        User $agent,
+        string $title,
+        string $comment,
+        string $decision,
+        ?array $previousSlot = null,
+    ): ReservationSalle
     {
         $reservation->setUpdatedAt(new \DateTimeImmutable());
         $this->entityManager->persist(new DemandeStatusHistory(
@@ -191,7 +211,8 @@ final class CampaignRequestService
             $comment,
             trim(($agent->getPrenom() ?? '').' '.($agent->getNom() ?? '')),
         ));
-        $this->notifier->notify($reservation, $decision);
+        $this->entityManager->flush();
+        $this->notifier->notify($reservation, $decision, $previousSlot);
         $this->entityManager->flush();
 
         return $reservation;

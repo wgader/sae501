@@ -6,10 +6,15 @@ import { routes } from '@/lib/routes';
 
 function notificationHref(notification: AssociationNotification): string | null {
   if (!notification.event_id) return null;
+  if (notification.type === 'CAMPAIGN_LAUNCHED') return '/campagne';
   if (notification.type === 'EVENT_FILES_REQUESTED') {
     return routes.requestAnnexes(`event-${notification.event_id}`, 'evenement');
   }
-  if (notification.type === 'SALLE_RESERVATION_DECISION' || notification.type === 'SALLE_RESERVATION_CANCELLED') {
+  if (
+    notification.type === 'SALLE_RESERVATION_DECISION'
+    || notification.type === 'SALLE_RESERVATION_CANCELLED'
+    || notification.type === 'BOOKING_MODIFIED'
+  ) {
     return routes.request(`sal-${notification.event_id}`, 'salle');
   }
   if (notification.type === 'MATERIEL_RESERVATION_CANCELLED') {
