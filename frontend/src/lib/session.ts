@@ -53,11 +53,6 @@ export function readSession(): StoredSession | null {
   }
 }
 
-/** Valeur stable pour useSyncExternalStore : la chaîne brute change seulement à la connexion. */
-export function readSessionSnapshot(): string | null {
-  return typeof window === 'undefined' ? null : localStorage.getItem(SESSION_KEY);
-}
-
 export function subscribeSession(callback: () => void): () => void {
   window.addEventListener('storage', callback);
   window.addEventListener('auth-change', callback);

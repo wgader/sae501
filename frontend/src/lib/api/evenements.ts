@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, redirectToAdminLogin, request } from './client';
+import { ApiError, apiFetch, downloadPrivateDocument, redirectToAdminLogin, request } from './client';
 import { readSession } from '@/lib/session';
 
 export type ExternalEventFile = {
@@ -31,6 +31,11 @@ export type ExternalEvent = {
   documents_request_message?: string | null;
   documents_requested_at?: string | null;
 };
+
+/** Télécharge le PDF individuel d'une déclaration d'événement. */
+export function downloadExternalEventDossierPdf(id: number): Promise<void> {
+  return downloadPrivateDocument(`/api/events/${id}/pdf`, `declaration-evenement-${id}.pdf`);
+}
 
 export async function requestExternalEventFiles(
   eventId: number,

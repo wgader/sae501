@@ -23,6 +23,8 @@ interface CampaignRequestCardProps {
   onReschedule?: (request: CampaignRequest) => void;
   onRefuse: (request: CampaignRequest) => void;
   onCancel: (request: CampaignRequest) => void;
+  onExportPdf?: (request: CampaignRequest) => void;
+  isExportingPdf?: boolean;
   /** Prévient les associations en concurrence (absent hors campagne). */
   onNotifyConflict?: (request: CampaignRequest) => void;
   /** Sans cadre ni ombre, pour l'afficher dans une fenêtre. */
@@ -36,6 +38,8 @@ export default function CampaignRequestCard({
   onReschedule,
   onRefuse,
   onCancel,
+  onExportPdf,
+  isExportingPdf = false,
   onNotifyConflict,
   flat = false,
 }: CampaignRequestCardProps) {
@@ -95,33 +99,43 @@ export default function CampaignRequestCard({
         </p>
       )}
 
-      {canDecide && (
-        <footer className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-          {hasCompetitors && request.status === 'pending' && onNotifyConflict && (
-            <Button variant="ghost" size="sm" onClick={() => onNotifyConflict(request)}>
-              Prévenir du conflit
-            </Button>
-          )}
-          {canCancel && (
-            <Button variant="ghost" size="sm" onClick={() => onCancel(request)}>
-              Annuler la réservation
-            </Button>
-          )}
-          {canRefuse && (
-            <Button variant="ghost" size="sm" onClick={() => onRefuse(request)}>
-              Refuser
-            </Button>
-          )}
-          {onReschedule && (
-            <Button variant="secondary" size="sm" leftIcon={<IconEdit className="h-4 w-4" />} onClick={() => onReschedule(request)}>
-              Modifier
-            </Button>
-          )}
-          {canAccept && (
-            <Button size="sm" leftIcon={<IconCheck className="h-4 w-4" />} onClick={() => onAccept(request)}>
-              Accepter
-            </Button>
-          )}
+      {(canDecide || onExportPdf) && (
+        <footer className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          {/* Actions secondaires à gauche, décision à droite : les libellés ne sont jamais coupés. */}
+          <div className="flex flex-wrap items-center gap-2 [&>button]:whitespace-nowrap">
+            {onExportPdf && (
+              <Button variant="secondary" size="sm" isLoading={isExportingPdf} onClick={() => onExportPdf(request)}>
+                Exporter en PDF
+              </Button>
+            )}
+            {hasCompetitors && request.status === 'pending' && onNotifyConflict && (
+              <Button variant="ghost" size="sm" onClick={() => onNotifyConflict(request)}>
+                Prévenir du conflit
+              </Button>
+            )}
+            {canCancel && (
+              <Button variant="ghost" size="sm" onClick={() => onCancel(request)}>
+                Annuler la réservation
+              </Button>
+            )}
+            {canRefuse && (
+              <Button variant="ghost" size="sm" onClick={() => onRefuse(request)}>
+                Refuser
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end [&>button]:whitespace-nowrap">
+            {onReschedule && (
+              <Button variant="secondary" size="sm" leftIcon={<IconEdit className="h-4 w-4" />} onClick={() => onReschedule(request)}>
+                Déplacer
+              </Button>
+            )}
+            {canAccept && (
+              <Button size="sm" leftIcon={<IconCheck className="h-4 w-4" />} onClick={() => onAccept(request)}>
+                Accepter
+              </Button>
+            )}
+          </div>
         </footer>
       )}
     </article>

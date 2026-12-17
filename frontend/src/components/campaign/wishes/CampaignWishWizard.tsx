@@ -12,7 +12,7 @@ import {
   MAX_WISHES,
   WISH_AUDIENCES,
   WISH_DAYS,
-  WISH_FREQUENCIES,
+  WISH_PERIODS,
   emptyWish,
   labelOf,
   overlappingWishes,
@@ -23,7 +23,7 @@ import {
   type WishField,
 } from '@/lib/campaignWishes';
 import { logger } from '@/lib/logger';
-import { useRoomBookingRules } from '@/hooks/useRoomBookingRules';
+import { readBookingClock } from '@/lib/bookingAvailability';
 
 type Step = 'edit' | 'recap' | 'done';
 
@@ -44,7 +44,7 @@ export default function CampaignWishWizard({ campaign, onSubmitted, onClosed }: 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<CampaignWishSubmission | null>(null);
-  const { rules: roomRules } = useRoomBookingRules();
+  const [bookingClock] = useState(readBookingClock);
 
   useEffect(() => {
     let active = true;
@@ -62,9 +62,9 @@ export default function CampaignWishWizard({ campaign, onSubmitted, onClosed }: 
   const errors = useMemo(
     () => Object.fromEntries(wishes.map((wish) => [
       wish.key,
-      { ...validateWish(wish, rooms, campaign.periodStart, campaign.periodEnd), ...serverErrors[wish.key] },
+      { ...validateWish(wish, rooms, campaign.periodStart, campaign.periodEnd, bookingClock.today), ...serverErrors[wish.key] },
     ])),
-    [wishes, rooms, serverErrors, campaign.periodStart, campaign.periodEnd],
+    [wishes, rooms, serverErrors, campaign.periodStart, campaign.periodEnd, bookingClock],
   );
   const overlaps = useMemo(() => overlappingWishes(wishes), [wishes]);
   const hasErrors = overlaps.size > 0 || Object.values(errors).some((wishErrors) => Object.keys(wishErrors).length > 0);
@@ -116,11 +116,10 @@ export default function CampaignWishWizard({ campaign, onSubmitted, onClosed }: 
     key: wish.key,
     salle: rooms.find((room) => String(room.id) === wish.salleId)?.nom ?? '',
     day: labelOf(WISH_DAYS, wish.dayOfWeek),
-    hours: `${wish.startTime} – ${wish.endTime}`,
-    frequency: labelOf(WISH_FREQUENCIES, wish.frequency),
+    period: labelOf(WISH_PERIODS, wish.periode),
     activity: wish.activity.trim(),
     audience: labelOf(WISH_AUDIENCES, wish.audience),
-    attendance: Number(wish.expectedAttendance),
+    attendance: wish.expectedAttendance === '' ? null : Number(wish.expectedAttendance),
   }));
 
   if (step === 'done' && submitted) {
@@ -173,7 +172,6 @@ export default function CampaignWishWizard({ campaign, onSubmitted, onClosed }: 
                 canRemove={wishes.length > 1}
                 periodStart={campaign.periodStart ?? null}
                 periodEnd={campaign.periodEnd ?? null}
-                roomRules={roomRules}
                 onChange={(field, value) => update(wish.key, field, value)}
                 onRemove={() => setWishes((current) => current.filter((item) => item.key !== wish.key))}
               />

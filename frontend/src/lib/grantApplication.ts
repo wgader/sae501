@@ -52,8 +52,8 @@ export function grantFormFromDraft(draft: GrantDraft): GrantFormState {
     dateDebutProjet: draft.dateDebutProjet ?? '',
     dateFinProjet: draft.dateFinProjet ?? '',
     montantDemande: requestedAmount,
-    bic: draft.bic ?? '',
-    iban: draft.iban ?? '',
+    bic: normalizeBankingCode(draft.bic ?? ''),
+    iban: normalizeBankingCode(draft.iban ?? ''),
     lignesBudget: [
       ...(Array.isArray(draft.lignesBudget)
         ? draft.lignesBudget.filter((line) => line.categorie !== 'subvention_mairie')

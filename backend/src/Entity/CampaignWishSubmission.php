@@ -40,7 +40,7 @@ class CampaignWishSubmission
 
     /** @var Collection<int, CampaignWish> */
     #[ORM\OneToMany(targetEntity: CampaignWish::class, mappedBy: 'submission', cascade: ['persist'], orphanRemoval: true)]
-    #[ORM\OrderBy(['dayOfWeek' => 'ASC', 'startTime' => 'ASC'])]
+    #[ORM\OrderBy(['dayOfWeek' => 'ASC', 'periode' => 'ASC'])]
     private Collection $wishes;
 
     public function __construct(Campaign $campaign, Association $association, ?User $submittedBy)

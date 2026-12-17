@@ -132,7 +132,7 @@ export type EquipmentReservationInput = {
   motifEvenement: string;
   dateRetrait: string;
   dateRestitution: string;
-  periode: BookingPeriod;
+  periode: BookingPeriod | null;
   lignes: EquipmentReservationLineInput[];
 };
 
@@ -228,6 +228,11 @@ export type AccountProfile = {
   moduleMaterielActif?: boolean | null;
   moduleSalleActif?: boolean | null;
   moduleEvenementActif?: boolean | null;
+};
+
+export type AssociationBankDetails = {
+  bic: string | null;
+  iban: string | null;
 };
 
 export type MunicipalAgent = {
@@ -521,7 +526,7 @@ export type CreateRoomReservationInput = {
   motifEvenement: string;
   dateDebut: string;
   dateFin: string;
-  periode?: BookingPeriod;
+  periode?: BookingPeriod | null;
   capaciteAttendue?: number | null;
   justificatif?: File | null;
   /** Demande de campagne (arbitrée par la mairie) plutôt que réservation ponctuelle. */
@@ -625,6 +630,8 @@ export type CampaignCurrentResponse = {
 
 /** Vœu récurrent d'une association pour la campagne annuelle des salles. */
 export type CampaignWishStatus = 'En attente d’arbitrage par la mairie' | 'Attribué' | 'Refusé';
+export type CampaignWishFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly';
+export type CampaignWishAudience = 'youth' | 'adults' | 'seniors' | 'all' | 'disability';
 
 export type CampaignWish = {
   id: number;
@@ -634,14 +641,14 @@ export type CampaignWish = {
   startDate?: string;
   dayOfWeek: number;
   dayLabel: string;
-  startTime: string;
-  endTime: string;
-  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  periode: BookingPeriod;
+  periodeLabel: string;
+  frequency: CampaignWishFrequency;
   frequencyLabel: string;
   activity: string;
   audience: string;
   audienceLabel: string;
-  expectedAttendance: number;
+  expectedAttendance: number | null;
   decisionComment: string | null;
 };
 
@@ -660,17 +667,16 @@ export type CampaignWishInput = {
   salleId: number;
   startDate: string;
   dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  frequency: string;
+  periode: BookingPeriod;
+  frequency: CampaignWishFrequency;
   activity: string;
-  audience: string;
-  expectedAttendance: number;
+  audience: CampaignWishAudience;
+  expectedAttendance: number | null;
 };
 
 export type CampaignWishError = { line: number | null; field: string | null; message: string };
 
-/** Vœux d'une campagne côté mairie, regroupés par créneau (même salle, même jour, horaires qui se chevauchent). */
+/** Vœux d'une campagne côté mairie, regroupés par salle, jour et période qui se chevauche. */
 export type AdminCampaignWish = CampaignWish & {
   association: { id: number; nom: string };
   submittedAt: string;
@@ -681,8 +687,7 @@ export type AdminCampaignWishGroup = {
   salle: { id: number; nom: string; capaciteMax: number | null };
   dayOfWeek: number;
   dayLabel: string;
-  startTime: string;
-  endTime: string;
+  periodeLabel: string;
   disputed: boolean;
   wishes: AdminCampaignWish[];
 };

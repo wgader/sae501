@@ -1,14 +1,17 @@
 'use client';
 
 import type { ExternalEvent, ExternalEventFile } from '@/lib/api';
+import Button from '@/components/ui/Button';
 
 interface EventDetailModalProps {
   event: ExternalEvent;
   isLoading: boolean;
   detailError: string | null;
   downloadingFileId: number | null;
+  isExportingPdf: boolean;
   onClose: () => void;
   onDownload: (file: ExternalEventFile) => void;
+  onExportPdf: () => void;
 }
 
 function formatDate(value: string, withTime = false): string {
@@ -30,15 +33,22 @@ export default function EventDetailModal({
   isLoading,
   detailError,
   downloadingFileId,
+  isExportingPdf,
   onClose,
   onDownload,
+  onExportPdf,
 }: EventDetailModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onMouseDown={(mouseEvent) => { if (mouseEvent.target === mouseEvent.currentTarget) onClose(); }}>
       <section className="max-h-screen w-full max-w-2xl overflow-y-auto rounded-card bg-white shadow-2xl">
         <header className="flex items-start justify-between border-b border-line px-6 py-5 sm:px-8">
           <div><p className="text-xs font-bold uppercase tracking-widest text-primary">Fiche événement · #{event.id}</p><h2 id="event-modal-title" className="mt-2 text-xl font-black text-ink">{event.title}</h2></div>
-          <button type="button" onClick={onClose} aria-label="Fermer la fiche" className="rounded-lg p-2 text-muted transition hover:bg-paper hover:text-ink">×</button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" isLoading={isExportingPdf} onClick={onExportPdf}>
+              Exporter en PDF
+            </Button>
+            <button type="button" onClick={onClose} aria-label="Fermer la fiche" className="rounded-lg p-2 text-muted transition hover:bg-paper hover:text-ink">×</button>
+          </div>
         </header>
         <div className="space-y-6 px-6 py-6 sm:px-8">
           <div className="flex justify-end"><span className="text-xs text-muted">Déclaré le {formatDate(event.created_at)}</span></div>

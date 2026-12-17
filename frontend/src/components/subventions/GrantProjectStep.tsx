@@ -10,15 +10,25 @@ interface GrantProjectStepProps {
   form: GrantFormState;
   errors: GrantFormErrors;
   isSaving: boolean;
+  hasSavedBankDetails: boolean;
   onChange: (field: GrantTextField, value: string) => void;
+  onUseSavedBankDetails: () => void;
   onSaveDraft: () => void;
   onContinue: () => void;
-  onBack: () => void;
 }
 
 const LEGEND_CLASS = 'text-sm font-bold uppercase tracking-wider text-primary';
 
-export default function GrantProjectStep({ form, errors, isSaving, onChange, onSaveDraft, onContinue, onBack }: GrantProjectStepProps) {
+export default function GrantProjectStep({
+  form,
+  errors,
+  isSaving,
+  hasSavedBankDetails,
+  onChange,
+  onUseSavedBankDetails,
+  onSaveDraft,
+  onContinue,
+}: GrantProjectStepProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onContinue();
@@ -61,6 +71,17 @@ export default function GrantProjectStep({ form, errors, isSaving, onChange, onS
             <fieldset className="space-y-5">
               <legend className={LEGEND_CLASS}>Relevé d’identité bancaire</legend>
               <p className="text-xs leading-copy text-muted">Ces deux codes figurent sur le RIB de votre association.</p>
+              {hasSavedBankDetails && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onUseSavedBankDetails}
+                  disabled={isSaving}
+                  className="w-full sm:w-auto"
+                >
+                  Utiliser les coordonnées enregistrées
+                </Button>
+              )}
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   label="BIC"
@@ -79,7 +100,7 @@ export default function GrantProjectStep({ form, errors, isSaving, onChange, onS
                   aria-invalid={Boolean(errors.iban)}
                   onChange={(event) => onChange('iban', normalizeBankingCode(event.target.value))}
                   placeholder="exemple : FR76 XXXX XXXX XXXX"
-                  maxLength={34}
+                  maxLength={42}
                   autoComplete="off"
                 />
               </div>
@@ -87,7 +108,6 @@ export default function GrantProjectStep({ form, errors, isSaving, onChange, onS
           </div>
 
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-            <Button variant="ghost" onClick={onBack} disabled={isSaving} className="w-full sm:w-auto">Mes demandes</Button>
             <div className="flex w-full flex-wrap gap-3 sm:w-auto">
               <Button variant="secondary" onClick={onSaveDraft} disabled={isSaving} className="w-full sm:w-auto">Enregistrer le brouillon</Button>
               <Button type="submit" isLoading={isSaving} className="w-full sm:w-auto">Continuer</Button>

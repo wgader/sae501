@@ -11,6 +11,9 @@ use App\Entity\Notification;
 use App\Entity\ReservationSalle;
 use App\Entity\Salle;
 use App\Entity\User;
+use App\Message\SendModifiedRoomReservationEmailMessage;
+use App\MessageHandler\SendModifiedRoomReservationEmailMessageHandler;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 
 /**
  * Gestion des demandes de salle d’une campagne annuelle par la mairie.
@@ -168,8 +171,29 @@ final class CampaignRequestControllerTest extends ControllerRouteTestCase
         self::assertNull($this->response()['decisionComment']);
     }
 
+    public function testRescheduleDuringTheCampaignKeepsTheRequestPending(): void
+    {
+        $request = $this->pendingRequest('10:00', '12:00');
+        $this->authenticateAsAdmin();
+        $day = $this->day()->modify('+1 day')->format('Y-m-d');
+
+        $this->requestJson('PATCH', $this->url('/requests/'.$request->getId()), [
+            'salleId' => $this->petiteSalle->getId(),
+            'dateDebut' => $day.'T14:00:00+01:00',
+            'dateFin' => $day.'T16:00:00+01:00',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        // Campagne ouverte : la demande attend la validation de la campagne.
+        self::assertSame('pending', $this->response()['status']);
+        self::assertSame('Petite salle', $this->response()['salle']['nom']);
+    }
+
     public function testRescheduleMovesTheRequestAndAcceptsIt(): void
     {
+        // Après la clôture, déplacer une demande vaut décision.
+        $this->campaign->setStatus(Campaign::STATUS_CLOSED);
+        $this->em->flush();
         $request = $this->pendingRequest('10:00', '12:00');
         $this->authenticateAsAdmin();
         $day = $this->day()->modify('+1 day')->format('Y-m-d');
@@ -186,8 +210,20 @@ final class CampaignRequestControllerTest extends ControllerRouteTestCase
         self::assertSame('accepted', $data['status']);
         self::assertSame('Petite salle', $data['salle']['nom']);
         self::assertStringStartsWith($day.'T14:00:00', $data['dateDebut']);
+        // L’e-mail « ancien / nouveau créneau » part en file d’attente, puis le worker l’envoie.
+        $this->assertEmailCount(0);
+        /** @var InMemoryTransport $transport */
+        $transport = static::getContainer()->get('messenger.transport.async');
+        $queued = array_values(array_filter(
+            array_map(static fn ($envelope) => $envelope->getMessage(), $transport->getSent()),
+            static fn (object $message): bool => $message instanceof SendModifiedRoomReservationEmailMessage,
+        ));
+        self::assertCount(1, $queued);
+        self::assertSame('Grande salle', $queued[0]->previousRoom);
+
+        static::getContainer()->get(SendModifiedRoomReservationEmailMessageHandler::class)($queued[0]);
         $this->assertEmailCount(1);
-        $this->assertEmailHeaderSame($this->getMailerMessage() ?? throw new \LogicException(), 'Subject', 'Réservation de salle modifiée — Mairie de Feytiat');
+        $this->assertEmailHeaderSame($this->getMailerMessage() ?? throw new \LogicException(), 'Subject', 'Votre réservation de salle a été modifiée — Mairie de Feytiat');
     }
 
     public function testRescheduleRejectsSlotsOutsideOpeningHours(): void

@@ -48,10 +48,11 @@ final class EquipmentReservationController extends AbstractController
             $motif = $this->requiredString($payload, 'motifEvenement');
             $start = $this->parseDate($this->requiredString($payload, 'dateRetrait'), 'La date de retrait est invalide.');
             $end = $this->parseDate($this->requiredString($payload, 'dateRestitution'), 'La date de restitution est invalide.');
-            $period = $this->requiredString($payload, 'periode');
-            if (!ReservationPeriod::isValid($period)) {
+            $period = $payload['periode'] ?? null;
+            if (null !== $period && (!is_string($period) || !ReservationPeriod::isValid($period))) {
                 throw new \InvalidArgumentException('La période de réservation est invalide.');
             }
+            $period = is_string($period) ? $period : null;
             $lines = $this->parseLines($payload['lignes'] ?? null);
             $reservation = $this->reservationService->create($association, $motif, $start, $end, $period, $lines);
 

@@ -154,3 +154,42 @@ export function collapseLanes(placed: PlacedDay): { items: PlacedDay['items']; o
 
   return { items: visible, overflow, lanes: lastLane };
 }
+
+/** Premier jour du mois du jour donné. */
+export function startOfMonth(day: string): string {
+  return `${day.slice(0, 7)}-01`;
+}
+
+/** Premier jour du mois décalé de `amount` mois. */
+export function addMonths(day: string, amount: number): string {
+  const date = toUtc(startOfMonth(day));
+  date.setUTCMonth(date.getUTCMonth() + amount);
+  return toDay(date);
+}
+
+export interface MonthDay extends PlanningDay {
+  /** Faux pour les jours des mois voisins qui complètent la première et la dernière semaine. */
+  inMonth: boolean;
+}
+
+/** Grille du mois : semaines complètes du lundi au dimanche, de 4 à 6 lignes. */
+export function monthWeeks(day: string): MonthDay[][] {
+  const first = startOfMonth(day);
+  const month = first.slice(0, 7);
+  const weeks: MonthDay[][] = [];
+  for (let monday = startOfWeek(first); weeks.length === 0 || monday.slice(0, 7) === month; monday = addDays(monday, 7)) {
+    weeks.push(weekDays(monday).map((weekDay) => ({ ...weekDay, inMonth: weekDay.key.slice(0, 7) === month })));
+  }
+  return weeks;
+}
+
+/** Demandes du mois regroupées par jour, triées par heure de début. */
+export function requestsByDay(requests: CampaignRequest[]): Map<string, CampaignRequest[]> {
+  const days = new Map<string, CampaignRequest[]>();
+  for (const request of [...requests].sort((a, b) => (a.dateDebut ?? '').localeCompare(b.dateDebut ?? ''))) {
+    const key = slotDate(request.dateDebut);
+    if (!key) continue;
+    days.set(key, [...(days.get(key) ?? []), request]);
+  }
+  return days;
+}

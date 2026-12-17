@@ -50,7 +50,7 @@ export default function WishDecisionDialog({ decision, onClose, onAccept, onRefu
   };
 
   const wish = decision?.wish;
-  const slot = wish ? `${wish.salle.nom}, ${wish.dayLabel.toLowerCase()} ${wish.startTime} – ${wish.endTime}` : '';
+  const slot = wish ? `${wish.salle.nom}, ${wish.dayLabel.toLowerCase()} · ${wish.periodeLabel}` : '';
 
   return (
     <Dialog

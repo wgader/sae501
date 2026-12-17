@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\CampaignWishRepository;
+use App\Enum\ReservationPeriod;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Vœu récurrent : une salle, un jour de la semaine et une plage horaire demandés pour toute la
+ * Vœu récurrent : une salle, un jour de la semaine et une période demandés pour toute la
  * saison, à une fréquence donnée. La mairie l'attribue ou le refuse pendant l'arbitrage.
  */
 #[ORM\Entity(repositoryClass: CampaignWishRepository::class)]
@@ -61,12 +62,8 @@ class CampaignWish
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     private \DateTimeImmutable $startDate;
 
-    /** Heure de début au format HH:mm. */
-    #[ORM\Column(length: 5)]
-    private string $startTime;
-
-    #[ORM\Column(length: 5)]
-    private string $endTime;
+    #[ORM\Column(length: 20)]
+    private string $periode;
 
     #[ORM\Column(length: 20)]
     private string $frequency;
@@ -77,8 +74,8 @@ class CampaignWish
     #[ORM\Column(length: 20)]
     private string $audience;
 
-    #[ORM\Column]
-    private int $expectedAttendance;
+    #[ORM\Column(nullable: true)]
+    private ?int $expectedAttendance = null;
 
     #[ORM\Column(length: 20)]
     private string $type = self::TYPE_RECURRENT;
@@ -92,13 +89,12 @@ class CampaignWish
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
-    public function __construct(Salle $salle, int $dayOfWeek, \DateTimeImmutable $startDate, string $startTime, string $endTime, string $frequency, string $activity, string $audience, int $expectedAttendance)
+    public function __construct(Salle $salle, int $dayOfWeek, \DateTimeImmutable $startDate, string $periode, string $frequency, string $activity, string $audience, ?int $expectedAttendance)
     {
         $this->salle = $salle;
         $this->dayOfWeek = $dayOfWeek;
         $this->startDate = $startDate;
-        $this->startTime = $startTime;
-        $this->endTime = $endTime;
+        $this->periode = $periode;
         $this->frequency = $frequency;
         $this->activity = $activity;
         $this->audience = $audience;
@@ -137,14 +133,9 @@ class CampaignWish
         return $this->startDate;
     }
 
-    public function getStartTime(): string
+    public function getPeriode(): string
     {
-        return $this->startTime;
-    }
-
-    public function getEndTime(): string
-    {
-        return $this->endTime;
+        return $this->periode;
     }
 
     public function getFrequency(): string
@@ -162,7 +153,7 @@ class CampaignWish
         return $this->audience;
     }
 
-    public function getExpectedAttendance(): int
+    public function getExpectedAttendance(): ?int
     {
         return $this->expectedAttendance;
     }
@@ -201,12 +192,11 @@ class CampaignWish
         return $this;
     }
 
-    /** Deux vœux se gênent s'ils visent la même salle, le même jour et des horaires qui se chevauchent. */
+    /** Deux vœux se gênent s'ils visent la même salle, le même jour et des périodes qui se chevauchent. */
     public function overlaps(self $other): bool
     {
         return $this->salle?->getId() === $other->getSalle()?->getId()
             && $this->dayOfWeek === $other->getDayOfWeek()
-            && $this->startTime < $other->getEndTime()
-            && $other->getStartTime() < $this->endTime;
+            && ReservationPeriod::overlaps($this->periode, $other->getPeriode());
     }
 }

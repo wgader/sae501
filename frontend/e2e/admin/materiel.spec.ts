@@ -5,35 +5,23 @@ test.beforeEach(async ({ page, loginAsAdmin }) => {
 });
 
 test.describe('Gestion du Matériel et Stocks', () => {
-    test('Ajustement de stock et confirmation de surbooking', async ({ page }) => {
+    test('Le formulaire de modification ajuste également le stock', async ({ page }) => {
         await page.goto('/admin/materiel');
 
-        // S'assurer qu'au moins un bouton "Ajuster" est chargé et cliquable
-        const btnAjuster = page.getByRole('button', { name: /ajuster/i }).first();
-        await btnAjuster.waitFor({ state: 'visible' });
-        await btnAjuster.click();
+        const editButton = page.getByRole('button', { name: /modifier/i }).first();
+        await editButton.waitFor({ state: 'visible' });
+        await editButton.click();
 
-        // Attendre que la modal soit ouverte
-        await page.waitForSelector('#new-equipment-stock', { state: 'visible' });
+        await expect(page.locator('#equipment-stock')).toBeVisible();
+        await expect(page.getByRole('button', { name: /historique des ajustements/i })).toBeVisible();
 
-        // Saisie d'un stock positif garanti sans surbooking (valeur haute)
-        await page.locator('#new-equipment-stock').fill('999');
+        const stockField = page.locator('#equipment-stock');
+        const currentStock = Number(await stockField.inputValue());
+        await stockField.fill(String(currentStock + 1));
 
-        // Attendre que la vérification async de stock soit terminée (spinner disparaît)
-        await page.waitForFunction(() => {
-            const statusEl = document.getElementById('stock-check-status');
-            return !statusEl;
-        }, { timeout: 10000 });
+        await page.getByRole('button', { name: /enregistrer les modifications/i }).click();
 
-        const warning = page.getByText(/avertissement de surbooking/i);
-        if (await warning.isVisible()) {
-            await page.getByLabel(/je confirme explicitement cet ajustement/i).check({ force: true });
-        }
-
-        await page.getByRole('button', { name: /valider/i }).click();
-
-        // Vérification du toast de succès
-        await expect(page.getByText(/stock mis à jour pour/i)).toBeVisible({ timeout: 10000 });
+        await expect(page.getByText(/a été modifié/i)).toBeVisible({ timeout: 10000 });
         await expect(page.getByRole('dialog')).toBeHidden({ timeout: 5000 });
     });
 });

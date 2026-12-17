@@ -1,4 +1,4 @@
-import { publicRequest, request } from './client';
+import { downloadPrivateDocument, publicRequest, request } from './client';
 import type { AdminRoomCategory, RoomCategory, Salle } from './types';
 
 export type CreateSalleInput = {
@@ -31,6 +31,11 @@ export function createSalle(input: CreateSalleInput): Promise<Salle> {
 
 export function getSalles(): Promise<Salle[]> {
   return request<Salle[]>('/api/admin/salles');
+}
+
+/** Télécharge le PDF individuel d'une demande de réservation de salle. */
+export function downloadRoomReservationDossierPdf(id: number): Promise<void> {
+  return downloadPrivateDocument(`/api/rooms/reservations/${id}/pdf`, `reservation-salle-${id}.pdf`);
 }
 
 export function updateSalle(id: number, input: Partial<CreateSalleInput>): Promise<Salle> {

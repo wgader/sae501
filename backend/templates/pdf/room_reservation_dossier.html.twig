@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Demande de salle n°{{ reservation.id }}</title>
+    <style>
+        @page { margin: 18mm; }
+        * { box-sizing: border-box; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #1E2420; line-height: 1.4; }
+        h1, h2, p { margin: 0; }
+        header { border-bottom: 2px solid #146E67; padding-bottom: 10pt; }
+        .eyebrow, .label { color: #667068; font-size: 8pt; font-weight: bold; text-transform: uppercase; }
+        h1 { margin-top: 5pt; font-size: 19pt; }
+        .meta { margin-top: 5pt; color: #667068; }
+        .status { margin-top: 12pt; padding: 7pt 9pt; background: #DFE9DF; font-weight: bold; }
+        section { margin-top: 14pt; page-break-inside: avoid; }
+        h2 { margin-bottom: 7pt; color: #146E67; font-size: 12pt; }
+        .grid { display: table; width: 100%; table-layout: fixed; }
+        .cell { display: table-cell; width: 50%; padding-right: 10pt; vertical-align: top; }
+        .cell + .cell { padding-right: 0; padding-left: 10pt; }
+        .card { border: 1px solid #D9DED9; padding: 9pt; }
+        .field { margin-top: 7pt; }
+        .value { margin-top: 2pt; white-space: pre-wrap; }
+        .footer { margin-top: 18pt; border-top: 1px solid #D9DED9; padding-top: 7pt; color: #667068; font-size: 8pt; }
+    </style>
+</head>
+<body>
+    <header>
+        <p class="eyebrow">Ville de Feytiat · Espace associations</p>
+        <h1>Demande de réservation de salle</h1>
+        <p class="meta">Dossier n° {{ reservation.id }} · Émis le {{ issuedAt|date('d/m/Y à H:i', 'Europe/Paris') }}</p>
+    </header>
+
+    <p class="status">Statut : {{ reservation.statut }}</p>
+
+    <section class="grid">
+        <div class="cell">
+            <div class="card">
+                <h2>Réservation</h2>
+                <p class="field"><span class="label">Motif</span><br>{{ reservation.motifEvenement ?: 'Non renseigné' }}</p>
+                <p class="field"><span class="label">Salle</span><br>{{ reservation.salle ? reservation.salle.nom : 'Non renseignée' }}</p>
+                {% if reservation.campaign %}
+                    <p class="field"><span class="label">Campagne</span><br>{{ reservation.campaign.seasonLabel }}</p>
+                {% endif %}
+                <p class="field"><span class="label">Période souhaitée</span><br>{{ reservation.slotLabel ?: 'Non renseignée' }}</p>
+                {% if reservation.capaciteAttendue %}
+                    <p class="field"><span class="label">Participants attendus</span><br>{{ reservation.capaciteAttendue }}</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="cell">
+            <div class="card">
+                <h2>Association</h2>
+                <p class="field"><span class="label">Nom</span><br>{{ association.nom ?: 'Non renseigné' }}</p>
+                <p class="field"><span class="label">Demande déposée le</span><br>
+                    {{ reservation.createdAt ? reservation.createdAt|date('d/m/Y à H:i', 'Europe/Paris') : 'Non renseignée' }}
+                </p>
+                <p class="field"><span class="label">Dernière mise à jour</span><br>
+                    {{ reservation.updatedAt ? reservation.updatedAt|date('d/m/Y à H:i', 'Europe/Paris') : 'Non renseignée' }}
+                </p>
+            </div>
+        </div>
+    </section>
+
+    {% if reservation.observations or reservation.decisionComment %}
+        <section>
+            <h2>Observations et décision</h2>
+            <div class="card">
+                {% if reservation.observations %}
+                    <p class="field"><span class="label">Observations</span><br><span class="value">{{ reservation.observations }}</span></p>
+                {% endif %}
+                {% if reservation.decisionComment %}
+                    <p class="field"><span class="label">Message de la mairie</span><br><span class="value">{{ reservation.decisionComment }}</span></p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+    <p class="footer">Document généré automatiquement par la plateforme des associations de la Ville de Feytiat.</p>
+</body>
+</html>
