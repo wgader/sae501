@@ -6,7 +6,12 @@ import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { IconDownload } from '@/components/ui/icons';
 import { fieldControlVariants, fieldLabelVariants } from '@/components/admin/campaign/fieldStyles';
-import type { AdminExportFormat, AdminExportModule, AdminExportOptions } from '@/lib/api/admin';
+import type {
+  AdminExportFormat,
+  AdminExportModule,
+  AdminExportOptions,
+  AdminExportStatus,
+} from '@/lib/api/admin';
 
 const MODULES: { value: AdminExportModule; label: string }[] = [
   { value: 'bookings', label: 'Réservations de salles' },
@@ -19,6 +24,42 @@ const FORMATS: { value: AdminExportFormat; label: string; hint: string }[] = [
   { value: 'csv', label: 'CSV (Excel)', hint: 'Tableau structuré compatible Excel (UTF-8).' },
   { value: 'pdf', label: 'PDF récapitulatif', hint: 'Document prêt à imprimer ou partager.' },
 ];
+
+const STATUS_OPTIONS: Record<AdminExportModule, { value: AdminExportStatus; label: string }[]> = {
+  bookings: [
+    { value: 'En attente de validation par la mairie', label: 'En attente de validation par la mairie' },
+    { value: 'En attente', label: 'En attente' },
+    { value: 'En cours de traitement', label: 'En cours de traitement' },
+    { value: 'Complément requis', label: 'Complément requis' },
+    { value: 'Validée', label: 'Validée' },
+    { value: 'Refusée', label: 'Refusée' },
+    { value: 'Clôturée', label: 'Clôturée' },
+    { value: 'Annulée', label: 'Annulée' },
+  ],
+  material_reservations: [
+    { value: 'En attente', label: 'En attente' },
+    { value: 'En cours de traitement', label: 'En cours de traitement' },
+    { value: 'Complément requis', label: 'Complément requis' },
+    { value: 'Validée', label: 'Validée' },
+    { value: 'Refusée', label: 'Refusée' },
+    { value: 'Clôturée', label: 'Clôturée' },
+    { value: 'Annulée', label: 'Annulée' },
+    { value: 'Matériel restitué', label: 'Matériel restitué' },
+  ],
+  grant_requests: [
+    { value: 'En attente', label: 'En attente' },
+    { value: 'En cours de traitement', label: 'En cours de traitement' },
+    { value: 'Complément requis', label: 'Complément requis' },
+    { value: 'Validée', label: 'Validée' },
+    { value: 'Refusée', label: 'Refusée' },
+    { value: 'Clôturée', label: 'Clôturée' },
+    { value: 'Brouillon', label: 'Brouillon' },
+  ],
+  external_events: [
+    { value: 'PENDING', label: 'En attente (événement)' },
+    { value: 'WAITING_DOCUMENTS', label: 'Pièces complémentaires demandées (événement)' },
+  ],
+};
 
 const choiceVariants = cva(
   'flex cursor-pointer items-start gap-3 rounded-soft border px-4 py-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-primary-soft',
@@ -43,14 +84,13 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
   const formId = useId();
   const fromId = useId();
   const toId = useId();
-  const statusId = useId();
 
-  const [selectedModules, setSelectedModules] = useState<AdminExportModule[]>(
-    MODULES.map((m) => m.value),
-  );
+  const [selectedModules, setSelectedModules] = useState<AdminExportModule[]>([]);
+  const [selectedStatuses, setSelectedStatuses] = useState<
+    Partial<Record<AdminExportModule, AdminExportStatus[]>>
+  >({});
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [status, setStatus] = useState('');
   const [format, setFormat] = useState<AdminExportFormat>('csv');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,9 +101,36 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
   };
 
   const toggleModule = (mod: AdminExportModule) => {
-    setSelectedModules((prev) =>
-      prev.includes(mod) ? prev.filter((item) => item !== mod) : [...prev, mod],
-    );
+    if (selectedModules.includes(mod)) {
+      const nextModules = selectedModules.filter((item) => item !== mod);
+      setSelectedModules(nextModules);
+      setSelectedStatuses((prev) => {
+        const nextStatuses = { ...prev };
+        delete nextStatuses[mod];
+        return nextStatuses;
+      });
+      setError(null);
+      return;
+    }
+
+    if (selectedModules.length >= 2) {
+      setError('Vous pouvez sélectionner deux modules au maximum.');
+      return;
+    }
+
+    setSelectedModules([...selectedModules, mod]);
+    setError(null);
+  };
+
+  const toggleStatus = (module: AdminExportModule, status: AdminExportStatus) => {
+    setSelectedStatuses((prev) => {
+      const currentStatuses = prev[module] ?? [];
+      const nextStatuses = currentStatuses.includes(status)
+        ? currentStatuses.filter((item) => item !== status)
+        : [...currentStatuses, status];
+      return { ...prev, [module]: nextStatuses };
+    });
+    setError(null);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -72,7 +139,15 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
       setError('Sélectionnez au moins un module à exporter.');
       return;
     }
-    if (from && to && from > to) {
+    if (selectedModules.length > 2) {
+      setError('Vous pouvez sélectionner deux modules au maximum.');
+      return;
+    }
+    if (!from || !to) {
+      setError('Les dates de début et de fin sont obligatoires.');
+      return;
+    }
+    if (from > to) {
       setError('La date de début doit précéder la date de fin.');
       return;
     }
@@ -82,9 +157,9 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
     try {
       await onExport({
         modules: selectedModules,
-        from: from || undefined,
-        to: to || undefined,
-        status: status.trim() || undefined,
+        statuses: selectedStatuses,
+        from,
+        to,
         format,
       });
       close();
@@ -121,7 +196,7 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-5">
         <fieldset className="space-y-2">
-          <legend className={fieldLabelVariants()}>Modules à exporter</legend>
+          <legend className={fieldLabelVariants()}>Modules à exporter (1 ou 2 maximum)</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {MODULES.map((mod) => {
               const checked = selectedModules.includes(mod.value);
@@ -131,6 +206,7 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleModule(mod.value)}
+                    disabled={!checked && selectedModules.length >= 2}
                     className="mt-0.5 size-4 rounded border-line text-primary focus:ring-primary-soft"
                   />
                   <span className="text-body-sm font-semibold text-ink">{mod.label}</span>
@@ -143,43 +219,73 @@ export default function AdminExportDialog({ open, onClose, onExport }: AdminExpo
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor={fromId} className={fieldLabelVariants()}>
-              Du (optionnel)
+              Du
             </label>
             <input
               id={fromId}
               type="date"
+              required
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setError(null);
+              }}
               className={fieldControlVariants()}
             />
           </div>
           <div>
             <label htmlFor={toId} className={fieldLabelVariants()}>
-              Au (optionnel)
+              Au
             </label>
             <input
               id={toId}
               type="date"
+              required
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setError(null);
+              }}
               className={fieldControlVariants()}
             />
           </div>
         </div>
 
-        <div>
-          <label htmlFor={statusId} className={fieldLabelVariants()}>
-            Filtrer par statut (optionnel)
-          </label>
-          <input
-            id={statusId}
-            type="text"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            placeholder="Ex. En attente, Acceptée, Refusée…"
-            className={fieldControlVariants()}
-          />
-        </div>
+        <fieldset className="space-y-2">
+          <legend className={fieldLabelVariants()}>Filtrer par statut</legend>
+          {selectedModules.length === 0 ? (
+            <p className="text-body-sm text-muted">Sélectionnez un module pour afficher ses statuts.</p>
+          ) : (
+            <div className="space-y-4">
+              {selectedModules.map((module) => (
+                <fieldset key={module} className="space-y-2">
+                  <legend className="text-body-sm font-semibold text-ink">
+                    {MODULES.find((item) => item.value === module)?.label}
+                  </legend>
+                  <p className="text-meta text-muted">
+                    Laissez tout décoché pour inclure tous les statuts de ce module.
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {STATUS_OPTIONS[module].map((status) => {
+                      const checked = selectedStatuses[module]?.includes(status.value) ?? false;
+                      return (
+                        <label key={status.value} className={choiceVariants({ checked })}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleStatus(module, status.value)}
+                            className="mt-0.5 size-4 rounded border-line text-primary focus:ring-primary-soft"
+                          />
+                          <span className="text-body-sm font-semibold text-ink">{status.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+          )}
+        </fieldset>
 
         <fieldset className="space-y-2">
           <legend className={fieldLabelVariants()}>Format du fichier</legend>
