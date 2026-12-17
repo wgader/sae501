@@ -35,7 +35,73 @@ final class CampaignRequestService
         private readonly ReservationSalleRepository $reservationRepository,
         private readonly RoomReservationDecisionNotifier $notifier,
         private readonly AppSettingsService $settings,
+        private readonly NotificationService $notificationService,
     ) {
+    }
+
+    /**
+     * Validation de la campagne à sa clôture : chaque demande en attente qui n’est en conflit
+     * avec aucune autre (même salle, même créneau) devient acceptée. Les demandes disputées
+     * restent en attente pour l’arbitrage. Une seule notification par association.
+     *
+     * @return int nombre de demandes acceptées
+     */
+    public function confirmUncontested(Campaign $campaign, string $actor): int
+    {
+        $requests = $this->listRequests($campaign);
+        $confirmed = [];
+        foreach ($requests as $request) {
+            if ('pending' !== self::statusKey($request->getStatut()) || [] !== self::overlappingIds($request, $requests)) {
+                continue;
+            }
+            $salle = $request->getSalle();
+            $start = $request->getDateDebut();
+            $end = $request->getDateFin();
+            if (null === $salle || null === $start || null === $end || [] !== $this->reservationRepository->findAcceptedOverlaps($salle, $start, $end, $request->getId())) {
+                continue;
+            }
+            $confirmed[] = $request;
+        }
+
+        $byAssociation = [];
+        foreach ($confirmed as $request) {
+            $request->setStatut(self::STATUS_ACCEPTED)->setUpdatedAt(new \DateTimeImmutable());
+            $this->entityManager->persist(new DemandeStatusHistory(
+                'salle',
+                (int) $request->getId(),
+                self::STATUS_ACCEPTED,
+                'Créneau confirmé à la clôture de la campagne',
+                'Aucune autre association ne demandait cette salle sur ce créneau.',
+                $actor,
+            ));
+            $association = $request->getAssociation();
+            if (null !== $association) {
+                $byAssociation[(int) $association->getId()][] = $request;
+            }
+        }
+
+        foreach ($byAssociation as $associationRequests) {
+            $association = $associationRequests[0]->getAssociation();
+            foreach ($association?->getUsers() ?? [] as $user) {
+                $this->notificationService->createForUser(
+                    $user,
+                    'Créneaux de la campagne confirmés',
+                    \sprintf(
+                        'La campagne « %s » est clôturée : %d créneau%s de salle %s confirmé%s.',
+                        $campaign->getSeasonLabel(),
+                        \count($associationRequests),
+                        \count($associationRequests) > 1 ? 'x' : '',
+                        \count($associationRequests) > 1 ? 'sont' : 'est',
+                        \count($associationRequests) > 1 ? 's' : '',
+                    ),
+                    RoomReservationDecisionNotifier::NOTIFICATION_TYPE,
+                    $associationRequests[0]->getId(),
+                );
+            }
+        }
+        $this->entityManager->flush();
+
+        return \count($confirmed);
     }
 
     /**
@@ -71,7 +137,8 @@ final class CampaignRequestService
     }
 
     /**
-     * Déplace la demande sur une autre salle et/ou un autre créneau ; elle est alors acceptée.
+     * Déplace la demande sur une autre salle et/ou un autre créneau. Pendant la campagne, elle
+     * reste en attente jusqu’à la validation de la campagne (sa clôture) ; ensuite, elle est acceptée.
      */
     public function reschedule(
         ReservationSalle $reservation,
@@ -92,17 +159,27 @@ final class CampaignRequestService
         $slotChanged = $reservation->getSalle()?->getId() !== $salle->getId()
             || $reservation->getDateDebut() != $start
             || $reservation->getDateFin() != $end;
+        $campaignOpen = Campaign::STATUS_ACTIVE === $reservation->getCampaign()?->getStatus();
+        if ($campaignOpen && !$slotChanged) {
+            throw new \InvalidArgumentException('Choisissez une autre salle, un autre jour ou un autre horaire pour déplacer la demande.');
+        }
         $reservation
             ->setSalle($salle)
+            // Un horaire précis remplace la période (matin, soirée…) choisie à la demande.
+            ->setPeriode(null)
             ->setDateDebut($start)
             ->setDateFin($end)
-            ->setStatut(self::STATUS_ACCEPTED)
+            ->setStatut($campaignOpen ? self::STATUS_PENDING : self::STATUS_ACCEPTED)
             ->setDecisionComment($this->cleanReason($reason));
 
         return $this->record(
             $reservation,
             $agent,
-            $slotChanged ? 'Demande modifiée et acceptée' : 'Demande acceptée',
+            match (true) {
+                $campaignOpen => 'Demande déplacée',
+                $slotChanged => 'Demande modifiée et acceptée',
+                default => 'Demande acceptée',
+            },
             $slotChanged
                 ? \sprintf('Créneau modifié : %s, le %s de %s à %s.', $salle->getNom(), $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi'))
                 : \sprintf('Créneau attribué : %s, le %s de %s à %s.', $salle->getNom(), $start->format('d/m/Y'), $start->format('H\hi'), $end->format('H\hi')),

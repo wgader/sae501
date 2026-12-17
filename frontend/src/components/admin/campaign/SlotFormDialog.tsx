@@ -37,6 +37,8 @@ interface SlotFormDialogProps {
   request: CampaignRequest | null;
   salles: Option[];
   associations: Option[];
+  /** Campagne ouverte : le déplacement ne vaut pas acceptation. */
+  campaignOpen: boolean;
   onClose: () => void;
   onSubmit: (values: SlotFormSubmit) => Promise<void>;
 }
@@ -60,7 +62,7 @@ export default function SlotFormDialog(props: SlotFormDialogProps) {
   return <SlotFormDialogContent key={key} {...props} />;
 }
 
-function SlotFormDialogContent({ open, request, salles, associations, onClose, onSubmit }: SlotFormDialogProps) {
+function SlotFormDialogContent({ open, request, salles, associations, campaignOpen, onClose, onSubmit }: SlotFormDialogProps) {
   const isAdd = request === null;
   const ids = { form: useId(), association: useId(), salle: useId(), date: useId(), start: useId(), end: useId(), motif: useId(), reason: useId() };
   const [values, setValues] = useState<SlotFormValues>(() => initialValues(request, salles));
@@ -106,11 +108,13 @@ function SlotFormDialogContent({ open, request, salles, associations, onClose, o
   return (
     <Dialog
       open={open}
-      title={isAdd ? 'Ajouter un créneau' : 'Modifier la demande'}
+      title={isAdd ? 'Ajouter un créneau' : 'Déplacer la demande'}
       description={
         isAdd
           ? 'Le créneau est attribué directement : l’association est prévenue par e-mail et notification.'
-          : `${request.association.nom} · la demande sera acceptée avec ce nouveau créneau.`
+          : campaignOpen
+            ? `${request.association.nom} · la demande reste en attente : elle sera confirmée à la validation de la campagne.`
+            : `${request.association.nom} · la demande sera acceptée avec ce nouveau créneau.`
       }
       onClose={onClose}
       footer={
@@ -119,7 +123,7 @@ function SlotFormDialogContent({ open, request, salles, associations, onClose, o
             Annuler
           </Button>
           <Button type="submit" form={ids.form} size="sm" isLoading={isSubmitting}>
-            {isAdd ? 'Attribuer le créneau' : 'Enregistrer et accepter'}
+            {isAdd ? 'Attribuer le créneau' : campaignOpen ? 'Déplacer' : 'Déplacer et accepter'}
           </Button>
         </>
       }

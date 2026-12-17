@@ -11,6 +11,7 @@ import {
   refuseCampaignWish,
   resetCampaignWish,
   type AdminCampaignWish,
+  type CampaignWishAttribution,
   type AdminCampaignWishes,
 } from '@/lib/api';
 import { WISH_DAYS } from '@/lib/campaignWishes';
@@ -18,6 +19,17 @@ import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 
 type Scope = 'todo' | 'disputed' | 'all';
+
+const DAY_FORMAT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** Bilan d'une attribution : créneaux ajoutés au planning et dates déjà prises. */
+function attributionMessage(association: string, { reservations, skipped }: CampaignWishAttribution): string {
+  const added = `Créneau attribué à ${association} : ${reservations} date${reservations > 1 ? 's' : ''} ajoutée${reservations > 1 ? 's' : ''} au planning.`;
+  if (skipped.length === 0) return added;
+  const days = skipped.map((day) => DAY_FORMAT.format(new Date(`${day}T00:00:00Z`))).join(', ');
+
+  return `${added} Déjà occupé, non attribué : ${days}.`;
+}
 
 const SCOPES: ReadonlyArray<{ value: Scope; label: string }> = [
   { value: 'todo', label: 'À arbitrer' },
@@ -28,13 +40,15 @@ const SCOPES: ReadonlyArray<{ value: Scope; label: string }> = [
 interface CampaignWishesSectionProps {
   campaignId: number;
   onFeedback: (message: string) => void;
+  /** Une attribution ajoute ou retire des créneaux du planning des demandes. */
+  onPlanningChanged: () => Promise<void> | void;
 }
 
 /**
  * Arbitrage des vœux récurrents : un accordéon par créneau disputé, quel que soit le nombre
  * d'associations sur le même créneau (la liste défile dans l'accordéon, la page ne s'étire pas).
  */
-export default function CampaignWishesSection({ campaignId, onFeedback }: CampaignWishesSectionProps) {
+export default function CampaignWishesSection({ campaignId, onFeedback, onPlanningChanged }: CampaignWishesSectionProps) {
   const titleId = useId();
   const salleId = useId();
   const dayId = useId();
@@ -85,10 +99,10 @@ export default function CampaignWishesSection({ campaignId, onFeedback }: Campai
 
   const allOpen = groups.length > 0 && groups.every((group) => openKeys.has(group.key));
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
-    await action();
-    onFeedback(message);
-    await load();
+  const run = async <T,>(action: () => Promise<T>, message: string | ((result: T) => string)) => {
+    const result = await action();
+    onFeedback(typeof message === 'function' ? message(result) : message);
+    await Promise.all([load(), onPlanningChanged()]);
   };
 
   const reset = (wish: AdminCampaignWish) =>
@@ -176,7 +190,7 @@ export default function CampaignWishesSection({ campaignId, onFeedback }: Campai
         decision={decision}
         onClose={() => setDecision(null)}
         onAccept={(wish, refuseOthers) =>
-          run(() => acceptCampaignWish(wish.id, refuseOthers), `Créneau attribué à ${wish.association.nom}.`)
+          run(() => acceptCampaignWish(wish.id, refuseOthers), (result) => attributionMessage(wish.association.nom, result))
         }
         onRefuse={(wish, comment) => run(() => refuseCampaignWish(wish.id, comment), `Vœu de ${wish.association.nom} refusé.`)}
       />

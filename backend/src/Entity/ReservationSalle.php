@@ -73,6 +73,11 @@ class ReservationSalle
     #[ORM\JoinColumn(name: 'campaign_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?Campaign $campaign = null;
 
+    /** Vœu de campagne dont ce créneau est une occurrence, une fois le vœu attribué. */
+    #[ORM\ManyToOne(targetEntity: CampaignWish::class)]
+    #[ORM\JoinColumn(name: 'campaign_wish_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?CampaignWish $campaignWish = null;
+
     /** Motif communiqué à l’association lors d’un refus ou d’une modification par la mairie. */
     #[ORM\Column(name: 'decision_comment', type: Types::TEXT, nullable: true)]
     #[Assert\Length(max: 1000)]
@@ -235,6 +240,18 @@ class ReservationSalle
     public function setCampaign(?Campaign $campaign): static
     {
         $this->campaign = $campaign;
+
+        return $this;
+    }
+
+    public function getCampaignWish(): ?CampaignWish
+    {
+        return $this->campaignWish;
+    }
+
+    public function setCampaignWish(?CampaignWish $campaignWish): static
+    {
+        $this->campaignWish = $campaignWish;
 
         return $this;
     }

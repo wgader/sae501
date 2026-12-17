@@ -112,6 +112,28 @@ class ReservationSalleRepository extends ServiceEntityRepository
     }
 
     /**
+     * Créneaux qui occupent déjà la salle pour une attribution de vœu : réservations acceptées
+     * et occurrences d'un autre vœu déjà attribué, encore en attente de la validation de la campagne.
+     *
+     * @return list<ReservationSalle>
+     */
+    public function findAttributedOverlaps(Salle $salle, \DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.salle = :salle')
+            ->andWhere('r.statut = :accepted OR (r.statut = :pending AND r.campaignWish IS NOT NULL)')
+            ->andWhere('r.dateDebut < :end')
+            ->andWhere('r.dateFin > :start')
+            ->setParameter('salle', $salle)
+            ->setParameter('accepted', 'Validée')
+            ->setParameter('pending', 'En attente de validation par la mairie')
+            ->setParameter('start', $start)
+            ->setParameter('end', $end)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Plages réservées ou verrouillées pour l'affichage calendrier sur un intervalle donné.
      *
      * @return list<ReservationSalle>

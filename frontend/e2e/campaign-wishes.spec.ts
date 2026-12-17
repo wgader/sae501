@@ -216,7 +216,7 @@ test.describe('Vœux de campagne', () => {
             }
             if (pathname === '/api/admin/campaign-wishes/4/accept') {
                 accepted = route.request().postDataJSON();
-                return route.fulfill({ json: { accepted: 4, refused: [1, 2, 3, 5, 6, 7, 8, 9, 10] } });
+                return route.fulfill({ json: { accepted: 4, refused: [1, 2, 3, 5, 6, 7, 8, 9, 10], reservations: 30, skipped: ['2027-10-06'] } });
             }
             return route.fulfill({ json: [] });
         });
@@ -234,5 +234,7 @@ test.describe('Vœux de campagne', () => {
         await expect(page.getByText('Refuser en même temps les')).toBeVisible();
         await page.getByRole('dialog').getByRole('button', { name: 'Attribuer' }).click();
         expect(accepted).toEqual({ refuseOthers: true });
+        // Le vœu attribué devient des créneaux datés : le bilan l'indique, dates déjà prises comprises.
+        await expect(page.getByRole('status').filter({ hasText: '30 dates ajoutées au planning' })).toContainText('6 octobre');
     });
 });

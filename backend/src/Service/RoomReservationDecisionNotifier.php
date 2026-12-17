@@ -86,6 +86,11 @@ final class RoomReservationDecisionNotifier
             return;
         }
 
+        // Déplacée pendant la campagne, la demande reste en attente de la validation de la campagne.
+        if (self::DECISION_RESCHEDULED === $decision && CampaignRequestService::STATUS_PENDING === $reservation->getStatut()) {
+            $message['intro'] = 'La mairie a déplacé votre demande de salle (salle, jour ou horaire). Elle reste en attente : elle sera confirmée à la validation de la campagne.';
+        }
+
         $summary = \sprintf(
             '%s — %s, %s.',
             $message['intro'],

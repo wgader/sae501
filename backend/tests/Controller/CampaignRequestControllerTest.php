@@ -171,8 +171,29 @@ final class CampaignRequestControllerTest extends ControllerRouteTestCase
         self::assertNull($this->response()['decisionComment']);
     }
 
+    public function testRescheduleDuringTheCampaignKeepsTheRequestPending(): void
+    {
+        $request = $this->pendingRequest('10:00', '12:00');
+        $this->authenticateAsAdmin();
+        $day = $this->day()->modify('+1 day')->format('Y-m-d');
+
+        $this->requestJson('PATCH', $this->url('/requests/'.$request->getId()), [
+            'salleId' => $this->petiteSalle->getId(),
+            'dateDebut' => $day.'T14:00:00+01:00',
+            'dateFin' => $day.'T16:00:00+01:00',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        // Campagne ouverte : la demande attend la validation de la campagne.
+        self::assertSame('pending', $this->response()['status']);
+        self::assertSame('Petite salle', $this->response()['salle']['nom']);
+    }
+
     public function testRescheduleMovesTheRequestAndAcceptsIt(): void
     {
+        // Après la clôture, déplacer une demande vaut décision.
+        $this->campaign->setStatus(Campaign::STATUS_CLOSED);
+        $this->em->flush();
         $request = $this->pendingRequest('10:00', '12:00');
         $this->authenticateAsAdmin();
         $day = $this->day()->modify('+1 day')->format('Y-m-d');
