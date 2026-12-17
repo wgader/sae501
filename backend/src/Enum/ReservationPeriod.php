@@ -34,6 +34,24 @@ final class ReservationPeriod
         };
     }
 
+    /**
+     * Heures de début et de fin d’une période, bornées par l’ouverture et la fermeture des salles.
+     *
+     * @return array{int, int}
+     */
+    public static function hours(string $period, int $openingHour, int $closingHour): array
+    {
+        [$start, $end] = match ($period) {
+            self::MORNING => [$openingHour, 12],
+            self::AFTERNOON => [12, 18],
+            self::EVENING => [18, $closingHour],
+            default => [$openingHour, $closingHour],
+        };
+        $start = max($openingHour, min($start, $closingHour - 1));
+
+        return [$start, max($start + 1, min($end, $closingHour))];
+    }
+
     public static function overlaps(?string $first, ?string $second): bool
     {
         if (null === $first || null === $second) {

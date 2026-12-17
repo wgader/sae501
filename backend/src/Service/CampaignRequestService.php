@@ -94,6 +94,8 @@ final class CampaignRequestService
             || $reservation->getDateFin() != $end;
         $reservation
             ->setSalle($salle)
+            // Un horaire précis remplace la période (matin, soirée…) choisie à la demande.
+            ->setPeriode(null)
             ->setDateDebut($start)
             ->setDateFin($end)
             ->setStatut(self::STATUS_ACCEPTED)

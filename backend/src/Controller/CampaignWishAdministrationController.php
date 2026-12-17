@@ -8,6 +8,8 @@ use App\Entity\Campaign;
 use App\Entity\CampaignWish;
 use App\Enum\ReservationPeriod;
 use App\Repository\CampaignWishRepository;
+use App\Entity\User;
+use App\Service\CampaignWishAttributionService;
 use App\Service\CampaignWishService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,6 +32,7 @@ final class CampaignWishAdministrationController extends AbstractController
     public function __construct(
         private readonly CampaignWishRepository $wishRepository,
         private readonly EntityManagerInterface $entityManager,
+        private readonly CampaignWishAttributionService $attribution,
     ) {
     }
 
@@ -74,6 +77,12 @@ final class CampaignWishAdministrationController extends AbstractController
         }
 
         $wish->decide(CampaignWish::STATUS_ACCEPTED, null);
+        // Le vœu attribué devient des créneaux datés sur le planning, déplaçables un par un.
+        try {
+            $planned = $this->attribution->attribute($wish, $this->agent());
+        } catch (\DomainException $exception) {
+            return $this->json(['message' => $exception->getMessage()], Response::HTTP_CONFLICT);
+        }
         $refused = [];
         if (true === ($this->payload($request)['refuseOthers'] ?? false)) {
             foreach ($overlapping as $other) {
@@ -85,7 +94,12 @@ final class CampaignWishAdministrationController extends AbstractController
         }
         $this->entityManager->flush();
 
-        return $this->json(['accepted' => $wish->getId(), 'refused' => $refused]);
+        return $this->json([
+            'accepted' => $wish->getId(),
+            'refused' => $refused,
+            'reservations' => \count($planned['created']),
+            'skipped' => $planned['skipped'],
+        ]);
     }
 
     #[Route('/{id}/refuse', name: 'admin_campaign_wish_refuse', methods: ['POST'], requirements: ['id' => '\d+'])]
@@ -111,6 +125,9 @@ final class CampaignWishAdministrationController extends AbstractController
     #[Route('/{id}/reset', name: 'admin_campaign_wish_reset', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function reset(CampaignWish $wish): JsonResponse
     {
+        if (CampaignWish::STATUS_ACCEPTED === $wish->getStatus()) {
+            $this->attribution->withdraw($wish, $this->agent());
+        }
         $wish->decide(CampaignWish::STATUS_PENDING, null);
         $this->entityManager->flush();
 
@@ -184,5 +201,15 @@ final class CampaignWishAdministrationController extends AbstractController
         $payload = json_decode($request->getContent(), true);
 
         return is_array($payload) ? $payload : [];
+    }
+
+    private function agent(): User
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return $user;
     }
 }
