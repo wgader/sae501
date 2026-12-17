@@ -36,7 +36,15 @@ export function getAdminCampaignWishes(campaignId: number): Promise<AdminCampaig
   return request<AdminCampaignWishes>(`/api/admin/campaign-wishes/campaigns/${campaignId}`);
 }
 
-export function acceptCampaignWish(id: number, refuseOthers: boolean): Promise<{ accepted: number; refused: number[] }> {
+/** Résultat d'une attribution : nombre de créneaux ajoutés au planning et dates déjà occupées. */
+export interface CampaignWishAttribution {
+  accepted: number;
+  refused: number[];
+  reservations: number;
+  skipped: string[];
+}
+
+export function acceptCampaignWish(id: number, refuseOthers: boolean): Promise<CampaignWishAttribution> {
   return request(`/api/admin/campaign-wishes/${id}/accept`, { method: 'POST', body: JSON.stringify({ refuseOthers }) });
 }
 

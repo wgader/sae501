@@ -9,11 +9,14 @@ import CampaignRequestFilters, { type CampaignRequestFilterValues } from '@/comp
 import CampaignRequestCard from '@/components/admin/campaign/CampaignRequestCard';
 import CampaignRequestList from '@/components/admin/campaign/CampaignRequestList';
 import CampaignPlanning from '@/components/admin/campaign/CampaignPlanning';
+import CampaignMonthPlanning from '@/components/admin/campaign/CampaignMonthPlanning';
+import PlanningFilterBar from '@/components/admin/campaign/PlanningFilterBar';
 import RefuseRequestDialog, { type ReasonIntent } from '@/components/admin/campaign/RefuseRequestDialog';
 import { formatDayLabel, slotDate } from '@/lib/campaignDates';
 import SlotFormDialog, { type SlotFormSubmit } from '@/components/admin/campaign/SlotFormDialog';
 import type { CampaignRequestActions } from '@/hooks/useCampaignRequests';
 import { applyRequestFilters, competitorNames, countRequestsByStatus } from '@/lib/roomRequestFilters';
+import { INITIAL_PLANNING_FILTERS, filterPlanning, initialWeek, type PlanningFilters } from '@/lib/campaignPlanning';
 import type { CampaignRequest } from '@/lib/api/types';
 import { downloadRoomReservationDossierPdf } from '@/lib/api';
 import { logger } from '@/lib/logger';
@@ -37,10 +40,11 @@ interface CampaignRequestsSectionProps {
 
 type SlotDialogState = { mode: 'add' } | { mode: 'reschedule'; request: CampaignRequest } | null;
 type ReasonDialogState = { intent: ReasonIntent; request: CampaignRequest } | null;
-type View = 'planning' | 'list';
+type View = 'week' | 'month' | 'list';
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'planning', label: 'Semaine' },
+  { value: 'week', label: 'Semaine' },
+  { value: 'month', label: 'Mois' },
   { value: 'list', label: 'Liste' },
 ];
 
@@ -67,7 +71,10 @@ export default function CampaignRequestsSection({
   onFeedback,
 }: CampaignRequestsSectionProps) {
   const [filters, setFilters] = useState<CampaignRequestFilterValues>(INITIAL_FILTERS);
-  const [view, setView] = useState<View>('planning');
+  const [view, setView] = useState<View>('week');
+  const [planningFilters, setPlanningFilters] = useState<PlanningFilters>(INITIAL_PLANNING_FILTERS);
+  // Jour affiché par les vues semaine et mois, propre à la campagne sélectionnée.
+  const [planningDay, setPlanningDay] = useState<{ campaignId: number | null; day: string } | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [reasonDialog, setReasonDialog] = useState<ReasonDialogState>(null);
   const [slotDialog, setSlotDialog] = useState<SlotDialogState>(null);
@@ -78,6 +85,21 @@ export default function CampaignRequestsSection({
   const selected = requests.find((request) => request.id === selectedId) ?? null;
   const associationNames = new Map(requests.map((request) => [request.id, request.association.nom ?? '']));
   const visibleRequests = applyRequestFilters(requests, filters);
+  const campaignId = requests[0]?.campaignId ?? null;
+  const shownDay = planningDay?.campaignId === campaignId ? planningDay.day : initialWeek(requests, periodStart);
+  const changeDay = (day: string) => setPlanningDay({ campaignId, day });
+  const planningRequests = filterPlanning(requests, planningFilters);
+  // Toutes les associations présentes dans la campagne, même celles dont le compte n'est pas encore validé.
+  const planningAssociations = [
+    ...new Map(
+      requests
+        .filter((request) => request.association.id !== null)
+        .map((request) => [request.association.id as number, request.association.nom ?? `Association ${request.association.id}`]),
+    ).entries(),
+  ]
+    .map(([id, nom]) => ({ id, nom }))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const isPlanning = view === 'week' || view === 'month';
   const hasFilters = filters.status !== 'all' || filters.salleId !== '' || filters.search !== '';
 
   const accept = async (request: CampaignRequest) => {
@@ -212,14 +234,31 @@ export default function CampaignRequestsSection({
         </p>
       )}
 
-      {view === 'planning' && !error && (requests.length > 0 || !isLoading) && (
-        <CampaignPlanning
-          key={`${requests[0]?.campaignId ?? 'empty'}-${periodStart}`}
-          requests={requests}
-          periodStart={periodStart}
-          salles={salles}
-          onSelect={(request) => setSelectedId(request.id)}
-        />
+      {isPlanning && !error && (requests.length > 0 || !isLoading) && (
+        <>
+          <PlanningFilterBar filters={planningFilters} salles={salles} associations={planningAssociations} onChange={setPlanningFilters} />
+          {view === 'week' ? (
+            <CampaignPlanning
+              requests={planningRequests}
+              periodStart={periodStart}
+              day={shownDay}
+              onDayChange={changeDay}
+              onSelect={(request) => setSelectedId(request.id)}
+            />
+          ) : (
+            <CampaignMonthPlanning
+              requests={planningRequests}
+              periodStart={periodStart}
+              day={shownDay}
+              onDayChange={changeDay}
+              onOpenWeek={(day) => {
+                changeDay(day);
+                setView('week');
+              }}
+              onSelect={(request) => setSelectedId(request.id)}
+            />
+          )}
+        </>
       )}
 
       {view === 'list' && !isLoading && visibleRequests.length === 0 && !error && (

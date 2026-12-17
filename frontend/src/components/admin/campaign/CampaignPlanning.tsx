@@ -5,6 +5,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { IconChevronLeft, IconChevronRight, IconWarning } from '@/components/ui/icons';
 import CampaignRequestStatusBadge, { CAMPAIGN_REQUEST_STATUS_LABELS } from '@/components/admin/campaign/CampaignRequestStatusBadge';
+import { planningControlVariants } from '@/components/admin/campaign/PlanningFilterBar';
 import Dialog from '@/components/ui/Dialog';
 import { formatDayLabel, formatSlotTime, slotDate } from '@/lib/campaignDates';
 import {
@@ -13,7 +14,6 @@ import {
   PLANNING_SLOTS,
   addDays,
   collapseLanes,
-  initialWeek,
   monthLabel,
   placeDay,
   startOfWeek,
@@ -23,33 +23,16 @@ import {
 } from '@/lib/campaignPlanning';
 import type { CampaignRequest } from '@/lib/api/types';
 
-interface Option {
-  id: number;
-  nom: string;
-}
-
 interface CampaignPlanningProps {
+  /** Demandes déjà filtrées (salle, association, refusées) par la barre de filtres commune. */
   requests: CampaignRequest[];
   /** Premier jour réservable de la campagne (AAAA-MM-JJ). */
   periodStart: string | null;
-  salles: Option[];
+  /** Jour affiché, partagé avec la vue mois (AAAA-MM-JJ). */
+  day: string;
+  onDayChange: (day: string) => void;
   onSelect: (request: CampaignRequest) => void;
 }
-
-/** Contrôles de la barre d'outils : tous à la même hauteur que les boutons « sm ». */
-const toolbarControlVariants = cva(
-  'inline-flex h-9 items-center justify-center rounded-control border border-line bg-white text-meta font-bold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft cursor-pointer',
-  {
-    variants: {
-      shape: {
-        text: 'px-3 uppercase tracking-label',
-        icon: 'w-9',
-        field: 'px-3 font-semibold normal-case',
-      },
-    },
-    defaultVariants: { shape: 'text' },
-  },
-);
 
 const eventVariants = cva(
   'planning-event m-0.5 flex min-w-0 flex-col overflow-hidden rounded-control px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer',
@@ -95,59 +78,36 @@ const dayNumberVariants = cva('flex h-8 w-8 items-center justify-center rounded-
   },
 });
 
-const legendDotVariants = cva('h-3 w-3 shrink-0 rounded-sm', {
-  variants: {
-    tone: {
-      pending: 'bg-accent',
-      accepted: 'bg-primary',
-      conflict: 'bg-white ring-2 ring-danger ring-inset',
-    },
-  },
-});
-
 /**
  * Planning hebdomadaire des demandes de la campagne : une colonne par jour (un seul jour sur
  * mobile), une ligne par demi-heure. Les demandes en concurrence sont posées côte à côte et
  * cerclées de rouge ; un clic ouvre la demande pour la traiter.
  */
-export default function CampaignPlanning({ requests, periodStart, salles, onSelect }: CampaignPlanningProps) {
+export default function CampaignPlanning({ requests, periodStart, day: selectedDay, onDayChange, onSelect }: CampaignPlanningProps) {
   const titleId = useId();
-  const salleFilterId = useId();
   const jumpId = useId();
-  const [monday, setMonday] = useState(() => initialWeek(requests, periodStart));
-  const [selectedDay, setSelectedDay] = useState(monday);
-  const [salleId, setSalleId] = useState('');
-  const [showRefused, setShowRefused] = useState(false);
   const [overflowList, setOverflowList] = useState<CampaignRequest[] | null>(null);
 
+  const monday = startOfWeek(selectedDay);
   const days = weekDays(monday);
-  const visible = requests.filter(
-    (request) =>
-      request.status !== 'closed' &&
-      (showRefused || request.status !== 'refused') &&
-      (!salleId || String(request.salle.id) === salleId),
-  );
   const columns = days.map((day) => {
-    const placed = placeDay(visible.filter((request) => slotDate(request.dateDebut) === day.key));
+    const placed = placeDay(requests.filter((request) => slotDate(request.dateDebut) === day.key));
     return { day, placed, shown: collapseLanes(placed) };
   });
   const weekCount = columns.reduce((total, column) => total + column.placed.items.length, 0);
   const today = todayKey();
 
-  const goToWeek = (day: string) => {
-    setMonday(startOfWeek(day));
-    setSelectedDay(day);
-  };
+  const goToWeek = (day: string) => onDayChange(day);
 
   return (
     <section aria-labelledby={titleId} className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Semaine précédente" onClick={() => goToWeek(addDays(monday, -7))} className={toolbarControlVariants({ shape: 'icon' })}>
+            <button type="button" aria-label="Semaine précédente" onClick={() => goToWeek(addDays(monday, -7))} className={planningControlVariants({ shape: 'icon' })}>
               <IconChevronLeft className="h-4 w-4" />
             </button>
-            <button type="button" aria-label="Semaine suivante" onClick={() => goToWeek(addDays(monday, 7))} className={toolbarControlVariants({ shape: 'icon' })}>
+            <button type="button" aria-label="Semaine suivante" onClick={() => goToWeek(addDays(monday, 7))} className={planningControlVariants({ shape: 'icon' })}>
               <IconChevronRight className="h-4 w-4" />
             </button>
           </div>
@@ -163,24 +123,13 @@ export default function CampaignPlanning({ requests, periodStart, salles, onSele
 
         <div className="flex flex-wrap items-center gap-2">
           {periodStart && (
-            <button type="button" onClick={() => goToWeek(periodStart)} className={toolbarControlVariants()}>
+            <button type="button" onClick={() => goToWeek(periodStart)} className={planningControlVariants()}>
               Début de campagne
             </button>
           )}
-          <button type="button" onClick={() => goToWeek(today)} className={toolbarControlVariants()}>
+          <button type="button" onClick={() => goToWeek(today)} className={planningControlVariants()}>
             Aujourd’hui
           </button>
-          <label htmlFor={salleFilterId} className="sr-only">
-            Salle
-          </label>
-          <select id={salleFilterId} value={salleId} onChange={(event) => setSalleId(event.target.value)} className={toolbarControlVariants({ shape: 'field' })}>
-            <option value="">Toutes les salles</option>
-            {salles.map((salle) => (
-              <option key={salle.id} value={salle.id}>
-                {salle.nom}
-              </option>
-            ))}
-          </select>
           <label htmlFor={jumpId} className="sr-only">
             Aller au
           </label>
@@ -189,28 +138,9 @@ export default function CampaignPlanning({ requests, periodStart, salles, onSele
             type="date"
             value={selectedDay}
             onChange={(event) => event.target.value && goToWeek(event.target.value)}
-            className={toolbarControlVariants({ shape: 'field' })}
+            className={planningControlVariants({ shape: 'field' })}
           />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-muted">
-        <span className="flex items-center gap-2">
-          <span className={legendDotVariants({ tone: 'pending' })} aria-hidden="true" />
-          {CAMPAIGN_REQUEST_STATUS_LABELS.pending}
-        </span>
-        <span className="flex items-center gap-2">
-          <span className={legendDotVariants({ tone: 'accepted' })} aria-hidden="true" />
-          {CAMPAIGN_REQUEST_STATUS_LABELS.accepted}
-        </span>
-        <span className="flex items-center gap-2">
-          <span className={legendDotVariants({ tone: 'conflict' })} aria-hidden="true" />
-          En conflit (même salle, même créneau)
-        </span>
-        <label className="ml-auto flex cursor-pointer items-center gap-2 text-ink">
-          <input type="checkbox" checked={showRefused} onChange={(event) => setShowRefused(event.target.checked)} className="accent-primary" />
-          Afficher les refusées
-        </label>
       </div>
 
       <div
@@ -237,7 +167,7 @@ export default function CampaignPlanning({ requests, periodStart, salles, onSele
               type="button"
               aria-pressed={day.key === selectedDay}
               aria-label={`${formatDayLabel(day.key)}, ${placed.items.length} demande${placed.items.length > 1 ? 's' : ''}`}
-              onClick={() => setSelectedDay(day.key)}
+              onClick={() => onDayChange(day.key)}
               className={dayTabVariants({ selected: day.key === selectedDay })}
             >
               {day.weekday}

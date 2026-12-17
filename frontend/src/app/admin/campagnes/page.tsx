@@ -88,7 +88,7 @@ export default function AdminCampaignsPage() {
   const [exporting, setExporting] = useState<Campaign | null>(null);
 
   const selectedCampaign = campaigns.find((campaign) => campaign.id === selectedId) ?? null;
-  const { requests, isLoading: requestsLoading, error: requestsError, actions } = useCampaignRequests(selectedId);
+  const { requests, isLoading: requestsLoading, error: requestsError, reload: reloadRequests, actions } = useCampaignRequests(selectedId);
 
   const loadCampaigns = useCallback(async (preferredId?: number) => {
     try {
@@ -237,7 +237,7 @@ export default function AdminCampaignsPage() {
               actions={actions}
               onFeedback={setFeedback}
             />
-            <CampaignWishesSection campaignId={selectedCampaign.id} onFeedback={setFeedback} />
+            <CampaignWishesSection campaignId={selectedCampaign.id} onFeedback={setFeedback} onPlanningChanged={reloadRequests} />
           </>
         )}
 
